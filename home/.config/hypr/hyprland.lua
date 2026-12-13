@@ -4,6 +4,7 @@
 
 require("conf.theme")      -- colors (Catppuccin Mocha) + default apps
 require("conf.monitors")
+require("conf.edges")      -- cursor jumps across mismatched monitor edges
 require("conf.autostart")
 require("conf.look")       -- gaps, borders, blur, animations
 require("conf.input")
