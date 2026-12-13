@@ -21,21 +21,55 @@
   "transition-time": 200,
   "hide-on-clear": true,
   "hide-on-action": true,
-  "widgets": ["title", "dnd", "buttons-grid", "volume", "backlight", "mpris", "notifications"],
+  "widgets": [
+    "title",
+    "dnd",
+    "buttons-grid",
+    "volume",
+    "backlight",
+    "mpris",
+    "notifications"
+  ],
   "widget-config": {
-    "title":  { "text": "Notifications", "clear-all-button": true, "button-text": "Clear" },
-    "dnd":    { "text": "Do not disturb" },
-    "mpris":  { "image-size": 64 },
-    "volume": { "label": "󰕾 " },
-    "backlight": { "label": "󰃟 " },
+    "title": {
+      "text": "Notifications",
+      "clear-all-button": true,
+      "button-text": "Clear"
+    },
+    "dnd": {
+      "text": "Do not disturb"
+    },
+    "mpris": {
+      "image-size": 64
+    },
+    "volume": {
+      "label": "󰕾 "
+    },
+    "backlight": {
+      "label": "󰃟 "
+    },
     "buttons-grid": {
       "actions": [
-        { "label": "󰤨", "command": "sh -c 'swaync-client -cp; networkmanager_dmenu'" },
-        { "label": "󰂯", "command": "sh -c 'swaync-client -cp; blueman-manager'" },
-        { "label": "󰕾", "command": "sh -c 'swaync-client -cp; pavucontrol'" },
-        { "label": "󰹑", "command": "sh -c 'swaync-client -cp; sleep 0.3; hyprshot -m region -o ~/Pictures/Screenshots'" },
-        { "label": "", "command": "sh -c 'swaync-client -cp; ~/.local/bin/wallpaper --random'" },
-        { "label": "⏻", "command": "sh -c 'swaync-client -cp; wlogout -b 5 -p layer-shell'" }
+        {
+          "label": "󰤨",
+          "command": "sh -c 'swaync-client -cp; networkmanager_dmenu'"
+        },
+        {
+          "label": "󰂯",
+          "command": "sh -c 'swaync-client -cp; blueman-manager'"
+        },
+        {
+          "label": "󰕾",
+          "command": "sh -c 'swaync-client -cp; pavucontrol'"
+        },
+        {
+          "label": "󰹑",
+          "command": "sh -c 'swaync-client -cp; sleep 0.3; hyprshot -m region -o ~/Pictures/Screenshots'"
+        },
+        {
+          "label": "⏻",
+          "command": "sh -c 'swaync-client -cp; wlogout -b 5 -p layer-shell'"
+        }
       ]
     }
   }

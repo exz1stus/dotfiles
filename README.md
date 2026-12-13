@@ -51,7 +51,7 @@ New app config:  `mv ~/.config/foo ~/.dotfiles/home/.config/ && cd ~/.dotfiles &
 | SUPER + S / SHIFT + S | scratchpad / send to scratchpad |
 | Print / SHIFT+Print / SUPER+Print | screenshot region / screen / window |
 | SUPER + SHIFT + C | color picker |
-| SUPER + SHIFT + W | random wallpaper |
+| SUPER + SHIFT + W | random wallpaper from ~/Pictures/Wallpapers |
 | SUPER + SHIFT + B | restart waybar |
 | SUPER + ALT + B | next waybar style (flat → islands → minimal → pills → vertical) |
 | SUPER + SHIFT + R | reload Hyprland config |

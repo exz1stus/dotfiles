@@ -1,26 +1,34 @@
 #!/usr/bin/env bash
-# wallpaper            -> restore last wallpaper (or a default)
-# wallpaper --random   -> random one from the wallpaper dirs
+# Wallpapers come ONLY from ~/Pictures/Wallpapers (jpg, png, webp, gif).
+# wallpaper            -> restore last wallpaper (or a random one from the folder)
+# wallpaper --random   -> random one from the folder (never the current one)
 # wallpaper FILE       -> set FILE
 set -u
-DIRS=("$HOME/Pictures/Wallpapers" /usr/share/wallpapers/cachyos-wallpapers)
+DIR="$HOME/Pictures/Wallpapers"
 STATE="${XDG_STATE_HOME:-$HOME/.local/state}/wallpaper"
-DEFAULT=/usr/share/wallpapers/cachyos-wallpapers/Cachy_Topography.jpg
-mkdir -p "$(dirname "$STATE")"
+mkdir -p "$DIR" "$(dirname "$STATE")"
 
 # wait (max 5s) for the daemon at login
 for _ in $(seq 50); do awww query >/dev/null 2>&1 && break; sleep 0.1; done
 
+list() { find "$DIR" -maxdepth 1 -type f \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' -o -iname '*.gif' \) 2>/dev/null; }
+current=$(cat "$STATE" 2>/dev/null)
 pick_random() {
-  find "${DIRS[@]}" -maxdepth 1 -type f \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' -o -iname '*.gif' \) 2>/dev/null | shuf -n1
+  local others; others=$(list | grep -vxF -- "$current")
+  [[ -n $others ]] && shuf -n1 <<<"$others" || list | head -n1
 }
 
 case "${1:-}" in
   --random) img=$(pick_random) ;;
-  "")       img=$(cat "$STATE" 2>/dev/null); [[ -f "$img" ]] || img=$DEFAULT ;;
+  "")       img=$current
+            # only restore images that still live in the wallpaper folder
+            [[ -f $img && $(dirname "$(realpath "$img")") == "$(realpath "$DIR")" ]] || img=$(pick_random) ;;
   *)        img=$(realpath "$1") ;;
 esac
-[[ -f "$img" ]] || { notify-send "wallpaper" "No image found"; exit 1; }
+if [[ -z $img || ! -f $img ]]; then
+  notify-send "Wallpaper" "No images in $DIR — add some jpg/png files there."
+  exit 1
+fi
 
 awww img "$img" --transition-type grow --transition-pos top-right \
      --transition-duration 1.2 --transition-fps 144
