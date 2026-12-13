@@ -10,7 +10,7 @@
 
   "hyprland/workspaces": { "format": "{icon}",
                            "format-icons": { "active": "", "default": "", "empty": "" },
-                           "persistent-workspaces": { "*": 5 } },
+                           "persistent-workspaces": { "DP-1": [1, 2, 3, 4, 5], "eDP-1": [6, 7, 8] } },
   "clock":       { "format": "{:%H\n%M}", "format-alt": "{:%d\n%m}", "justify": "center" },
   "cpu":         { "format": "󰍛\n{usage}", "justify": "center" },
   "memory":      { "format": "󰘚\n{percentage}", "justify": "center" },

@@ -18,7 +18,7 @@
   "hyprland/workspaces": {
     "format": "{icon}",
     "format-icons": { "active": "󰮯", "default": "󰊠", "empty": "" },
-    "persistent-workspaces": { "*": 5 }
+    "persistent-workspaces": { "DP-1": [1, 2, 3, 4, 5], "eDP-1": [6, 7, 8] }
   },
   "mpris": { "format": "{status_icon}", "format-paused": "{status_icon}",
              "status-icons": { "playing": "󰎈", "paused": "󰏤" },
