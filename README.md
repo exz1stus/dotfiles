@@ -12,7 +12,7 @@ New app config:  `mv ~/.config/foo ~/.dotfiles/home/.config/ && cd ~/.dotfiles &
 | Piece            | Package                           | Config                         |
 |------------------|-----------------------------------|--------------------------------|
 | Compositor       | hyprland (Lua config) + uwsm      | `hypr/hyprland.lua`, `hypr/conf/*.lua`, `uwsm/env` |
-| Bar              | waybar                            | `waybar/`                      |
+| Bar              | waybar (4 presets, `waybar-launch NAME`) | `waybar/modules.jsonc`, `waybar/presets/*/` |
 | Launcher / menus | rofi                              | `rofi/config.rasi`             |
 | Notifications    | swaync (+ control center)         | `swaync/`                      |
 | Volume/brightness popups | swayosd                   | —                              |
@@ -53,6 +53,7 @@ New app config:  `mv ~/.config/foo ~/.dotfiles/home/.config/ && cd ~/.dotfiles &
 | SUPER + SHIFT + C | color picker |
 | SUPER + SHIFT + W | random wallpaper |
 | SUPER + SHIFT + B | restart waybar |
+| SUPER + ALT + B | next waybar style (islands → flat → pills → vertical) |
 | SUPER + SHIFT + R | reload Hyprland config |
 | CTRL + SHIFT + Escape | btop |
 
