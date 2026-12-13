@@ -54,3 +54,5 @@ element normal.urgent { text-color: @red; }
 mode-switcher { spacing: 8px; }
 button   { padding: 6px; border-radius: 10px; background-color: @surface0; text-color: @subtext; }
 button selected { background-color: @mauve; text-color: #11111b; }
+
+@theme "/usr/share/rofi/themes/Arc-Dark.rasi"

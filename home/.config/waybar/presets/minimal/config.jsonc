@@ -1,49 +1,69 @@
-// "minimal": thin pure-black capsule, monochrome, dot workspaces.
-// Numbers only where they matter; everything else is an icon with a tooltip.
+// "minimal": transparent bar, three pure-black rounded islands,
+// numbered workspaces, English calendar (weeks start Monday).
 {
   "include": ["~/.config/waybar/modules.jsonc"],
-  "layer": "top", "position": "top", "height": 26,
-  "margin-top": 6, "margin-left": 12, "margin-right": 12, "spacing": 0,
+  "layer": "top", "position": "top", "height": 38,
+  "margin-top": 6, "margin-left": 10, "margin-right": 10, "spacing": 0,
 
   "modules-left":   ["hyprland/workspaces"],
   "modules-center": ["clock"],
-  "modules-right":  ["tray", "pulseaudio", "battery", "custom/notification"],
+  "modules-right":  ["group/status"],
   // Wi-Fi + Bluetooth live in the tray (nm-applet, blueman): click them for full menus.
+  "group/status": { "orientation": "inherit",
+                    "modules": ["tray", "pulseaudio", "battery", "custom/notification"] },
 
   "hyprland/workspaces": {
-    "format": "",
+    "format": "{id}",
     "persistent-workspaces": { "DP-1": [1, 2, 3, 4, 5], "eDP-1": [6, 7, 8] },
     "on-scroll-up": "hyprctl dispatch 'hl.dsp.focus({ workspace = \"e-1\" })'",
     "on-scroll-down": "hyprctl dispatch 'hl.dsp.focus({ workspace = \"e+1\" })'"
   },
+
   "clock": {
-    "format": "{:%H:%M}",
-    "format-alt": "{:%a %d %b  %H:%M}",
-    "tooltip-format": "<tt><small>{calendar}</small></tt>"
+    "locale": "en_US.UTF-8",
+    "format": "<span color='#8a8a8a'>{0:%a %d %b}</span>   {0:%H:%M}",
+    "format-alt": "<span color='#8a8a8a'>{0:%A, %d %B %Y}</span>   {0:%H:%M:%S}",
+    "interval": 1,
+    "tooltip-format": "<tt>{calendar}</tt>",
+    "calendar": {
+      "mode": "month",
+      "first-day-of-week": 1,
+      "weeks-pos": "left",
+      "on-scroll": 1,
+      "format": {
+        "months":   "<span color='#ffffff'><b>{}</b></span>",
+        "days":     "<span color='#bdbdbd'>{}</span>",
+        "weeks":    "<span color='#555555'>{}</span>",
+        "weekdays": "<span color='#8a8a8a'><b>{}</b></span>",
+        "today":    "<span background='#ffffff' color='#000000'><b> {} </b></span>"
+      }
+    },
+    "actions": { "on-scroll-up": "shift_down", "on-scroll-down": "shift_up", "on-click-right": "mode" }
   },
+
   "pulseaudio": {
-    "format": "{icon} {volume}", "format-muted": "󰝟", "format-bluetooth": "󰂰 {volume}",
+    "format": "<span size='x-large' rise='-2pt'>{icon}</span>  {volume}%",
+    "format-muted": "<span size='x-large' rise='-2pt'>󰝟</span>  muted",
+    "format-bluetooth": "<span size='x-large' rise='-2pt'>󰂰</span>  {volume}%",
     "format-icons": { "headphone": "󰋋", "headset": "󰋎", "default": ["󰕿", "󰖀", "󰕾"] },
     "scroll-step": 5, "max-volume": 120, "tooltip-format": "{desc}",
     "on-click": "pavucontrol", "on-click-right": "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"
   },
-  "network": {
-    "format-wifi": "{icon}", "format-ethernet": "󰈀", "format-disconnected": "󰤮",
-    "format-icons": ["󰤯", "󰤟", "󰤢", "󰤥", "󰤨"],
-    "tooltip-format-wifi": "{essid} ({signalStrength}%)\n{ipaddr}",
-    "tooltip-format-ethernet": "{ifname}: {ipaddr}",
-    "on-click": "networkmanager_dmenu", "on-click-right": "nm-connection-editor"
-  },
-  "bluetooth": {
-    "format": "󰂯", "format-off": "", "format-disabled": "", "format-connected": "󰂱",
-    "tooltip-format-connected": "{device_enumerate}",
-    "on-click": "blueman-manager"
-  },
   "battery": {
     "states": { "warning": 25, "critical": 12 },
-    "format": "{icon} {capacity}", "format-charging": "󰂄 {capacity}", "format-plugged": "󰚥",
+    "format": "<span size='x-large' rise='-2pt'>{icon}</span>  {capacity}%",
+    "format-charging": "<span size='x-large' rise='-2pt'>󰂄</span>  {capacity}%",
+    "format-plugged": "<span size='x-large' rise='-2pt'>󰚥</span>  {capacity}%",
     "format-icons": ["󰂎", "󰁺", "󰁻", "󰁼", "󰁽", "󰁾", "󰁿", "󰂀", "󰂁", "󰂂", "󰁹"],
-    "tooltip-format": "{capacity}%  {timeTo}"
+    "tooltip-format": "{timeTo}"
   },
-  "tray": { "icon-size": 14, "spacing": 8 }
+  "custom/notification": {
+    "format": "<span size='x-large' rise='-2pt'>{icon}</span>",
+    "format-icons": {
+      "notification": "󰂚", "none": "󰂜", "dnd-notification": "󰂛", "dnd-none": "󰂛",
+      "inhibited-notification": "󰂚", "inhibited-none": "󰂜",
+      "dnd-inhibited-notification": "󰂛", "dnd-inhibited-none": "󰂛"
+    }
+  },
+  "tray": { "icon-size": 18, "spacing": 12 }
 }

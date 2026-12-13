@@ -37,6 +37,7 @@ libnotify
 xorg-xhost
 # --- look ---
 ttf-jetbrains-mono-nerd
+inter-font
 papirus-icon-theme
 adw-gtk-theme
 nwg-look
