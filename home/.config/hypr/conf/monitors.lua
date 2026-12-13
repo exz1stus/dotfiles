@@ -1,11 +1,26 @@
 -- https://wiki.hypr.land/configuring/core/monitors/
 -- List outputs and their modes with:  hyprctl monitors all
+--
+-- Just change `scale` (1, 1.25, 1.5, 2 ...) below; positions are computed so the
+-- screens always touch. Layout size = resolution / scale.
 
--- Laptop panel (left): 1920x1080 @144Hz, native scale
-hl.monitor({ output = "eDP-1", mode = "1920x1080@144", position = "0x0",    scale = 1 })
+local LAPTOP = { output = "eDP-1", w = 1920, h = 1080, hz = 144, scale = 1 }    -- left
+local MAIN   = { output = "DP-1",  w = 2560, h = 1440, hz = 165, scale = 1 }    -- right, main
 
--- Main display (right of the laptop): 1440p @165Hz
-hl.monitor({ output = "DP-1",  mode = "2560x1440@165", position = "1920x0", scale = 1 })
+-- Vertical alignment of the laptop next to the main screen: "top", "center" or "bottom"
+local ALIGN = "top"
+
+local function logical(m) return math.floor(m.w / m.scale + 0.5), math.floor(m.h / m.scale + 0.5) end
+local lw, lh = logical(LAPTOP)
+local _,  mh = logical(MAIN)
+local ly = (ALIGN == "bottom" and mh - lh) or (ALIGN == "center" and math.floor((mh - lh) / 2)) or 0
+
+local function mon(m, x, y)
+    hl.monitor({ output = m.output, mode = m.w .. "x" .. m.h .. "@" .. m.hz,
+                 position = x .. "x" .. y, scale = m.scale })
+end
+mon(LAPTOP, 0, ly)
+mon(MAIN, lw, 0)
 
 -- Anything else you plug in: best mode, placed to the right
 hl.monitor({ output = "", mode = "preferred", position = "auto", scale = "auto" })
@@ -15,7 +30,7 @@ hl.monitor({ output = "", mode = "preferred", position = "auto", scale = "auto" 
 for i = 1, 10 do
     hl.workspace_rule({
         workspace = tostring(i),
-        monitor   = (i <= 5) and "DP-1" or "eDP-1",
+        monitor   = (i <= 5) and MAIN.output or LAPTOP.output,
         default   = (i == 1 or i == 6),
     })
 end

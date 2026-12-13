@@ -2,19 +2,17 @@
 -- Monitors of different sizes only share part of an edge; outside that part
 -- the edge is a wall. When the cursor touches a wall that has a monitor on
 -- the other side, it jumps to the NEAREST point of that monitor.
--- Works for left/right/top/bottom neighbours and adapts to monitors.lua.
+-- Works for left/right/top/bottom neighbours (also across gaps) and adapts to monitors.lua.
 -- Side effect: resting the cursor on the very last pixel of a wall jumps it.
 
 local POLL_MS = 15   -- ~66 checks per second; negligible CPU
 
--- Layout (logical) size of a monitor. `width` may be raw pixels or already
--- scaled depending on Hyprland version: if it equals the raw mode, divide.
+-- Layout (logical) size of a monitor. Measured on Hyprland 0.57: `width`/`height`
+-- are physical pixels at every scale, so divide by the scale.
 local function geom(m)
-    local w, h = m.width, m.height
-    if m.mode and m.mode.width == w and m.mode.height == h and m.scale and m.scale ~= 1 then
-        w, h = math.floor(w / m.scale + 0.5), math.floor(h / m.scale + 0.5)
-    end
-    return { name = m.name, x = m.x, y = m.y, w = w, h = h }
+    local s = (m.scale and m.scale > 0) and m.scale or 1
+    return { name = m.name, x = m.x, y = m.y,
+             w = math.floor(m.width / s + 0.5), h = math.floor(m.height / s + 0.5) }
 end
 
 local function clamp(v, lo, hi) return math.max(lo, math.min(hi, v)) end
@@ -43,27 +41,29 @@ local function tick()
     local function consider(n, tx, ty, dist)
         if not bestDist or dist < bestDist then best, bestDist = { tx, ty }, dist end
     end
+    -- The nearest monitor in each direction counts as the neighbour, even if
+    -- there is a gap between them (e.g. after changing a scale by hand).
     for _, n in ipairs(mons) do
         if n ~= c then
-            -- neighbour on the left
-            if px == c.x and n.x + n.w == c.x and not covered(mons, c.x - 1, py) then
+            -- left
+            if px == c.x and n.x + n.w <= c.x and not covered(mons, c.x - 1, py) then
                 local ty = clamp(py, n.y, n.y + n.h - 1)
-                consider(n, n.x + n.w - 1, ty, math.abs(ty - py))
+                consider(n, n.x + n.w - 1, ty, (c.x - (n.x + n.w)) * 4 + math.abs(ty - py))
             end
-            -- neighbour on the right
-            if px == c.x + c.w - 1 and n.x == c.x + c.w and not covered(mons, c.x + c.w, py) then
+            -- right
+            if px == c.x + c.w - 1 and n.x >= c.x + c.w and not covered(mons, c.x + c.w, py) then
                 local ty = clamp(py, n.y, n.y + n.h - 1)
-                consider(n, n.x, ty, math.abs(ty - py))
+                consider(n, n.x, ty, (n.x - (c.x + c.w)) * 4 + math.abs(ty - py))
             end
-            -- neighbour above
-            if py == c.y and n.y + n.h == c.y and not covered(mons, px, c.y - 1) then
+            -- above
+            if py == c.y and n.y + n.h <= c.y and not covered(mons, px, c.y - 1) then
                 local tx = clamp(px, n.x, n.x + n.w - 1)
-                consider(n, tx, n.y + n.h - 1, math.abs(tx - px))
+                consider(n, tx, n.y + n.h - 1, (c.y - (n.y + n.h)) * 4 + math.abs(tx - px))
             end
-            -- neighbour below
-            if py == c.y + c.h - 1 and n.y == c.y + c.h and not covered(mons, px, c.y + c.h) then
+            -- below
+            if py == c.y + c.h - 1 and n.y >= c.y + c.h and not covered(mons, px, c.y + c.h) then
                 local tx = clamp(px, n.x, n.x + n.w - 1)
-                consider(n, tx, n.y, math.abs(tx - px))
+                consider(n, tx, n.y, (n.y - (c.y + c.h)) * 4 + math.abs(tx - px))
             end
         end
     end
