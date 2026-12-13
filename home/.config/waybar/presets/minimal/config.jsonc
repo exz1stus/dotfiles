@@ -1,0 +1,49 @@
+// "minimal": thin pure-black capsule, monochrome, dot workspaces.
+// Numbers only where they matter; everything else is an icon with a tooltip.
+{
+  "include": ["~/.config/waybar/modules.jsonc"],
+  "layer": "top", "position": "top", "height": 26,
+  "margin-top": 6, "margin-left": 12, "margin-right": 12, "spacing": 0,
+
+  "modules-left":   ["hyprland/workspaces"],
+  "modules-center": ["clock"],
+  "modules-right":  ["tray", "pulseaudio", "battery", "custom/notification"],
+  // Wi-Fi + Bluetooth live in the tray (nm-applet, blueman): click them for full menus.
+
+  "hyprland/workspaces": {
+    "format": "",
+    "persistent-workspaces": { "DP-1": [1, 2, 3, 4, 5], "eDP-1": [6, 7, 8] },
+    "on-scroll-up": "hyprctl dispatch 'hl.dsp.focus({ workspace = \"e-1\" })'",
+    "on-scroll-down": "hyprctl dispatch 'hl.dsp.focus({ workspace = \"e+1\" })'"
+  },
+  "clock": {
+    "format": "{:%H:%M}",
+    "format-alt": "{:%a %d %b  %H:%M}",
+    "tooltip-format": "<tt><small>{calendar}</small></tt>"
+  },
+  "pulseaudio": {
+    "format": "{icon} {volume}", "format-muted": "󰝟", "format-bluetooth": "󰂰 {volume}",
+    "format-icons": { "headphone": "󰋋", "headset": "󰋎", "default": ["󰕿", "󰖀", "󰕾"] },
+    "scroll-step": 5, "max-volume": 120, "tooltip-format": "{desc}",
+    "on-click": "pavucontrol", "on-click-right": "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"
+  },
+  "network": {
+    "format-wifi": "{icon}", "format-ethernet": "󰈀", "format-disconnected": "󰤮",
+    "format-icons": ["󰤯", "󰤟", "󰤢", "󰤥", "󰤨"],
+    "tooltip-format-wifi": "{essid} ({signalStrength}%)\n{ipaddr}",
+    "tooltip-format-ethernet": "{ifname}: {ipaddr}",
+    "on-click": "networkmanager_dmenu", "on-click-right": "nm-connection-editor"
+  },
+  "bluetooth": {
+    "format": "󰂯", "format-off": "", "format-disabled": "", "format-connected": "󰂱",
+    "tooltip-format-connected": "{device_enumerate}",
+    "on-click": "blueman-manager"
+  },
+  "battery": {
+    "states": { "warning": 25, "critical": 12 },
+    "format": "{icon} {capacity}", "format-charging": "󰂄 {capacity}", "format-plugged": "󰚥",
+    "format-icons": ["󰂎", "󰁺", "󰁻", "󰁼", "󰁽", "󰁾", "󰁿", "󰂀", "󰂁", "󰂂", "󰁹"],
+    "tooltip-format": "{capacity}%  {timeTo}"
+  },
+  "tray": { "icon-size": 14, "spacing": 8 }
+}

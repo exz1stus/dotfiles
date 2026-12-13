@@ -53,7 +53,7 @@ New app config:  `mv ~/.config/foo ~/.dotfiles/home/.config/ && cd ~/.dotfiles &
 | SUPER + SHIFT + C | color picker |
 | SUPER + SHIFT + W | random wallpaper |
 | SUPER + SHIFT + B | restart waybar |
-| SUPER + ALT + B | next waybar style (islands → flat → pills → vertical) |
+| SUPER + ALT + B | next waybar style (flat → islands → minimal → pills → vertical) |
 | SUPER + SHIFT + R | reload Hyprland config |
 | CTRL + SHIFT + Escape | btop |
 

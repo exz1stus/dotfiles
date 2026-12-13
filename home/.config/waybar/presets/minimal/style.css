@@ -1,0 +1,52 @@
+/* minimal: black capsule, white text, grey secondary */
+* {
+  font-family: "JetBrainsMono Nerd Font", sans-serif;
+  font-size: 12px;
+  font-weight: 600;
+  min-height: 0;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+window#waybar {
+  background: #000000;
+  border: 1px solid #1c1c1c;
+  border-radius: 13px;
+  color: #e6e6e6;
+}
+
+tooltip { background: #000000; border: 1px solid #2a2a2a; border-radius: 10px; }
+tooltip label { color: #e6e6e6; padding: 2px; }
+
+/* workspace dots: active one stretches into a pill */
+#workspaces { margin-left: 10px; }
+#workspaces button label { font-size: 1px; padding: 0; margin: 0; }   /* no text, just the dot */
+#workspaces button {
+  min-width: 7px;
+  min-height: 7px;
+  margin: 9px 3px;
+  padding: 0;
+  border-radius: 99px;
+  background: #3a3a3a;
+  transition: min-width 0.25s ease, background 0.25s ease;
+}
+#workspaces button.empty  { background: #1f1f1f; }
+#workspaces button.active { min-width: 22px; background: #ffffff; }
+#workspaces button.urgent { background: #ff5f5f; }
+#workspaces button:hover  { background: #8a8a8a; }
+
+#clock { color: #ffffff; font-weight: 700; }
+
+#tray, #pulseaudio, #battery, #custom-notification {
+  padding: 0 7px;
+  color: #bdbdbd;
+}
+#custom-notification { margin-right: 6px; padding-right: 8px; }
+#pulseaudio:hover, #battery:hover, #custom-notification:hover { color: #ffffff; }
+
+#pulseaudio.muted { color: #555555; }
+#battery.charging                     { color: #ffffff; }
+#battery.warning:not(.charging)       { color: #ffb86c; }
+#battery.critical:not(.charging)      { color: #ff5f5f; }
+#tray > .needs-attention              { background: #ff5f5f; border-radius: 99px; }

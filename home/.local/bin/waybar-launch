@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # waybar-launch           -> (re)start waybar with the current preset
 # waybar-launch --next    -> cycle to the next preset
-# waybar-launch NAME      -> switch to preset NAME (islands, flat, vertical, pills)
+# waybar-launch NAME      -> switch to preset NAME (minimal, islands, flat, vertical, pills)
 set -u
 DIR="$HOME/.config/waybar/presets"
 STATE="${XDG_STATE_HOME:-$HOME/.local/state}/waybar-preset"
@@ -9,7 +9,7 @@ mkdir -p "$(dirname "$STATE")"
 mapfile -t ALL < <(find "$DIR" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort)
 
 cur=$(cat "$STATE" 2>/dev/null)
-[[ -n $cur && -d $DIR/$cur ]] || cur=islands
+[[ -n $cur && -d $DIR/$cur ]] || cur=minimal
 
 case "${1:-}" in
   "") ;;
