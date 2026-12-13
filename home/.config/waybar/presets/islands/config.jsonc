@@ -1,0 +1,26 @@
+// "islands": transparent bar, modules grouped into floating dark islands.
+// Hover the chip icon to slide out CPU / RAM / temperature.
+{
+  "include": ["~/.config/waybar/modules.jsonc"],
+  "layer": "top", "position": "top", "height": 36,
+  "margin-top": 8, "margin-left": 10, "margin-right": 10, "spacing": 8,
+
+  "modules-left":   ["group/start", "hyprland/window"],
+  "modules-center": ["group/time"],
+  "modules-right":  ["group/hardware", "group/media", "group/connect", "group/system"],
+
+  "group/start":   { "orientation": "inherit", "modules": ["custom/launcher", "hyprland/workspaces"] },
+  "group/time":    { "orientation": "inherit", "modules": ["clock", "mpris"] },
+  "group/media":   { "orientation": "inherit", "modules": ["pulseaudio", "pulseaudio#mic", "backlight"] },
+  "group/connect": { "orientation": "inherit", "modules": ["network", "bluetooth", "power-profiles-daemon", "battery"] },
+  "group/system":  { "orientation": "inherit", "modules": ["tray", "idle_inhibitor", "custom/notification", "custom/power"] },
+
+  "hyprland/workspaces": {
+    "format": "{icon}",
+    "format-icons": { "active": "󰮯", "default": "󰊠", "empty": "" },
+    "persistent-workspaces": { "*": 5 }
+  },
+  "mpris": { "format": "{status_icon}", "format-paused": "{status_icon}",
+             "status-icons": { "playing": "󰎈", "paused": "󰏤" },
+             "tooltip-format": "{artist} — {title}", "on-click": "playerctl play-pause" }
+}

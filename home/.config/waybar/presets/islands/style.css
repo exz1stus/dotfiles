@@ -1,0 +1,60 @@
+@import "../../colors.css";
+
+* {
+  font-family: "JetBrainsMono Nerd Font", sans-serif;
+  font-size: 13px;
+  font-weight: bold;
+  min-height: 0;
+  border: none;
+  border-radius: 0;
+}
+
+window#waybar { background: transparent; color: @blue; }
+
+tooltip { background: @base; border: 1px solid @blue; border-radius: 12px; }
+tooltip label { color: @text; }
+
+/* islands */
+#start, #window, #time, #hardware, #media, #connect, #system {
+  background: alpha(@base, 0.88);
+  border: 1px solid alpha(@surface1, 0.7);
+  border-radius: 14px;
+  padding: 0 6px;
+}
+window#waybar.empty #window { background: transparent; border-color: transparent; }
+
+/* modules inside islands */
+#custom-launcher, #workspaces, #window, #clock, #mpris, #custom-hardware,
+#cpu, #memory, #temperature, #pulseaudio, #backlight, #network, #bluetooth,
+#power-profiles-daemon, #battery, #tray, #idle_inhibitor, #custom-notification, #custom-power {
+  padding: 0 8px;
+  color: @blue;
+}
+
+#custom-launcher { font-size: 18px; color: @sapphire; padding-right: 4px; }
+#window          { color: @subtext0; padding: 0 14px; }
+#clock           { color: @text; }
+#mpris           { color: @green; }
+
+#workspaces button { color: @overlay0; padding: 0 4px; border-radius: 10px; transition: all 0.25s ease; }
+#workspaces button.active { color: @blue; }
+#workspaces button.empty  { color: @surface1; }
+#workspaces button.urgent { color: @red; }
+#workspaces button:hover  { color: @sky; background: transparent; box-shadow: none; }
+
+#custom-hardware { color: @mauve; font-size: 15px; }
+.drawer-child    { color: @subtext1; }
+#cpu.warning, #memory.warning   { color: @peach; }
+#cpu.critical, #memory.critical, #temperature.critical { color: @red; }
+
+#pulseaudio.muted, #pulseaudio.source-muted,
+#network.disconnected, #bluetooth.off, #bluetooth.disabled { color: @overlay0; }
+#battery.charging, #battery.plugged { color: @green; }
+#battery.warning:not(.charging)     { color: @peach; }
+#battery.critical:not(.charging)    { color: @red; animation: blink 1s steps(2) infinite; }
+#power-profiles-daemon.performance  { color: @red; }
+#power-profiles-daemon.power-saver  { color: @green; }
+#idle_inhibitor.activated           { color: @yellow; }
+#custom-power                       { color: @red; font-size: 15px; }
+
+@keyframes blink { to { color: @base; } }

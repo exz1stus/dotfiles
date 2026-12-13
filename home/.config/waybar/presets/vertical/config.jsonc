@@ -1,0 +1,36 @@
+// "vertical": slim bar on the left edge, icons stacked with values underneath.
+{
+  "include": ["~/.config/waybar/modules.jsonc"],
+  "layer": "top", "position": "left", "width": 46, "spacing": 2,
+
+  "modules-left":   ["custom/launcher", "hyprland/workspaces"],
+  "modules-center": ["clock"],
+  "modules-right":  ["tray", "group/hardware", "pulseaudio", "pulseaudio#mic", "backlight",
+                     "network", "bluetooth", "battery", "custom/notification", "custom/power"],
+
+  "hyprland/workspaces": { "format": "{icon}",
+                           "format-icons": { "active": "", "default": "", "empty": "" },
+                           "persistent-workspaces": { "*": 5 } },
+  "clock":       { "format": "{:%H\n%M}", "format-alt": "{:%d\n%m}", "justify": "center" },
+  "cpu":         { "format": "󰍛\n{usage}", "justify": "center" },
+  "memory":      { "format": "󰘚\n{percentage}", "justify": "center" },
+  "temperature": { "hwmon-path-abs": "/sys/devices/platform/coretemp.0/hwmon", "input-filename": "temp1_input",
+                   "critical-threshold": 90, "format": "\n{temperatureC}", "justify": "center" },
+  "pulseaudio":  { "format": "{icon}\n{volume}", "format-muted": "󰝟", "format-bluetooth": "󰂰\n{volume}",
+                   "format-icons": { "headphone": "󰋋", "headset": "󰋎", "default": ["󰕿", "󰖀", "󰕾"] },
+                   "justify": "center", "scroll-step": 5, "max-volume": 120,
+                   "on-click": "pavucontrol", "on-click-right": "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle" },
+  "pulseaudio#mic": { "format": "{format_source}", "format-source": "󰍬", "format-source-muted": "󰍭",
+                      "on-click": "pavucontrol -t 4", "on-click-right": "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle" },
+  "backlight":   { "format": "{icon}\n{percent}", "format-icons": ["󰃞", "󰃟", "󰃠"], "justify": "center",
+                   "on-scroll-up": "brightnessctl set 5%+", "on-scroll-down": "brightnessctl set 5%-" },
+  "network":     { "format-wifi": "{icon}", "format-ethernet": "󰈀", "format-disconnected": "󰤮",
+                   "format-icons": ["󰤯", "󰤟", "󰤢", "󰤥", "󰤨"],
+                   "tooltip-format-wifi": "{essid} ({signalStrength}%)\n{ipaddr}",
+                   "on-click": "networkmanager_dmenu", "on-click-right": "nm-connection-editor" },
+  "battery":     { "states": { "warning": 25, "critical": 12 }, "format": "{icon}\n{capacity}",
+                   "format-charging": "󰂄\n{capacity}", "format-plugged": "󰚥\n{capacity}",
+                   "format-icons": ["󰂎", "󰁺", "󰁻", "󰁼", "󰁽", "󰁾", "󰁿", "󰂀", "󰂁", "󰂂", "󰁹"],
+                   "justify": "center", "tooltip-format": "{timeTo}  ({power:.1f} W)" },
+  "tray": { "icon-size": 16, "spacing": 10 }
+}

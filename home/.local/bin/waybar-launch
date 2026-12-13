@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# waybar-launch           -> (re)start waybar with the current preset
+# waybar-launch --next    -> cycle to the next preset
+# waybar-launch NAME      -> switch to preset NAME (islands, flat, vertical, pills)
+set -u
+DIR="$HOME/.config/waybar/presets"
+STATE="${XDG_STATE_HOME:-$HOME/.local/state}/waybar-preset"
+mkdir -p "$(dirname "$STATE")"
+mapfile -t ALL < <(find "$DIR" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort)
+
+cur=$(cat "$STATE" 2>/dev/null)
+[[ -n $cur && -d $DIR/$cur ]] || cur=islands
+
+case "${1:-}" in
+  "") ;;
+  --next)
+    for i in "${!ALL[@]}"; do [[ ${ALL[$i]} == "$cur" ]] && cur=${ALL[$(( (i + 1) % ${#ALL[@]} ))]} && break; done ;;
+  *) [[ -d $DIR/$1 ]] || { notify-send "Waybar" "No preset '$1' (have: ${ALL[*]})"; exit 1; }
+     cur=$1 ;;
+esac
+echo "$cur" > "$STATE"
+
+pkill -x waybar
+for _ in $(seq 30); do pgrep -x waybar >/dev/null || break; sleep 0.1; done
+setsid -f uwsm app -- waybar -c "$DIR/$cur/config.jsonc" -s "$DIR/$cur/style.css" >/dev/null 2>&1
+[[ -n ${1:-} ]] && notify-send -t 1500 -a Waybar "Waybar" "Preset: $cur"
+exit 0

@@ -6,7 +6,7 @@ hl.on("hyprland.start", function()
     hl.exec_cmd("xhost +SI:localuser:root")                 -- let root GUI apps (cachyos-hello, gparted) open
     hl.exec_cmd(APP .. "awww-daemon")                       -- wallpaper daemon
     hl.exec_cmd(BIN .. "wallpaper")                         -- restore last wallpaper
-    hl.exec_cmd(APP .. "waybar")                            -- bar
+    hl.exec_cmd(BIN .. "waybar-launch")                     -- bar (preset remembered)
     hl.exec_cmd(APP .. "swaync")                            -- notifications + control center
     hl.exec_cmd(APP .. "swayosd-server")                    -- volume / brightness popups
     hl.exec_cmd(APP .. "hypridle")                          -- idle: dim, lock, screen off, suspend

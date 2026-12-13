@@ -1,39 +1,29 @@
-// https://github.com/Alexays/Waybar/wiki
+// Shared module definitions, included by every preset in presets/*/config.jsonc.
+// A preset can override any key here by defining the same module in its own config.
 {
-  "layer": "top",
-  "position": "top",
-  "height": 34,
-  "margin-top": 6,
-  "margin-left": 10,
-  "margin-right": 10,
-  "spacing": 4,
-
-  "modules-left":   ["custom/launcher", "hyprland/workspaces", "hyprland/window"],
-  "modules-center": ["clock"],
-  "modules-right":  ["mpris", "tray", "pulseaudio", "pulseaudio#mic", "backlight",
-                     "network", "bluetooth", "power-profiles-daemon", "battery",
-                     "custom/notification", "custom/power"],
-
   "custom/launcher": {
     "format": "󰣇",
     "tooltip": false,
     "on-click": "rofi -show drun"
   },
-
   "hyprland/workspaces": {
     "format": "{icon}",
-    "format-icons": { "active": "", "default": "", "empty": "" },
-    "persistent-workspaces": { "*": 5 },
+    "format-icons": {
+      "active": "",
+      "default": "",
+      "empty": ""
+    },
+    "persistent-workspaces": {
+      "*": 5
+    },
     "on-scroll-up": "hyprctl dispatch 'hl.dsp.focus({ workspace = \"e-1\" })'",
     "on-scroll-down": "hyprctl dispatch 'hl.dsp.focus({ workspace = \"e+1\" })'"
   },
-
   "hyprland/window": {
     "format": "{title}",
     "max-length": 45,
     "separate-outputs": true
   },
-
   "clock": {
     "format": "  {:%H:%M}",
     "format-alt": "  {:%a %d %b}",
@@ -43,42 +33,53 @@
       "weeks-pos": "left",
       "on-scroll": 1,
       "format": {
-        "months":   "<span color='#cba6f7'><b>{}</b></span>",
-        "days":     "<span color='#cdd6f4'>{}</span>",
-        "weeks":    "<span color='#94e2d5'><b>W{}</b></span>",
+        "months": "<span color='#cba6f7'><b>{}</b></span>",
+        "days": "<span color='#cdd6f4'>{}</span>",
+        "weeks": "<span color='#94e2d5'><b>W{}</b></span>",
         "weekdays": "<span color='#f9e2af'><b>{}</b></span>",
-        "today":    "<span color='#f38ba8'><b><u>{}</u></b></span>"
+        "today": "<span color='#f38ba8'><b><u>{}</u></b></span>"
       }
     },
-    "actions": { "on-scroll-up": "shift_up", "on-scroll-down": "shift_down" }
+    "actions": {
+      "on-scroll-up": "shift_up",
+      "on-scroll-down": "shift_down"
+    }
   },
-
   "mpris": {
     "format": "{status_icon} {title}",
     "format-paused": "{status_icon} <i>{title}</i>",
-    "status-icons": { "playing": "󰐊", "paused": "󰏤" },
+    "status-icons": {
+      "playing": "󰐊",
+      "paused": "󰏤"
+    },
     "max-length": 30,
     "on-click": "playerctl play-pause",
     "on-scroll-up": "playerctl next",
     "on-scroll-down": "playerctl previous"
   },
-
-  "tray": { "icon-size": 16, "spacing": 8 },
-
-  // Speakers: click = mixer, right-click = mute, scroll = volume
+  "tray": {
+    "icon-size": 16,
+    "spacing": 8
+  },
   "pulseaudio": {
     "format": "{icon} {volume}%",
     "format-muted": "󰝟 muted",
     "format-bluetooth": "󰂰 {volume}%",
-    "format-icons": { "headphone": "󰋋", "headset": "󰋎", "default": ["󰕿", "󰖀", "󰕾"] },
+    "format-icons": {
+      "headphone": "󰋋",
+      "headset": "󰋎",
+      "default": [
+        "󰕿",
+        "󰖀",
+        "󰕾"
+      ]
+    },
     "scroll-step": 5,
     "max-volume": 120,
     "on-click": "pavucontrol",
     "on-click-right": "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle",
     "tooltip-format": "{desc}"
   },
-
-  // Microphone: click = mixer (input tab), right-click = mute
   "pulseaudio#mic": {
     "format": "{format_source}",
     "format-source": "󰍬 {volume}%",
@@ -89,20 +90,27 @@
     "on-scroll-down": "wpctl set-volume @DEFAULT_AUDIO_SOURCE@ 5%-",
     "tooltip": false
   },
-
   "backlight": {
     "format": "{icon} {percent}%",
-    "format-icons": ["󰃞", "󰃟", "󰃠"],
+    "format-icons": [
+      "󰃞",
+      "󰃟",
+      "󰃠"
+    ],
     "on-scroll-up": "brightnessctl set 5%+",
     "on-scroll-down": "brightnessctl set 5%-"
   },
-
-  // Network: click = wifi menu, right-click = full connection editor
   "network": {
     "format-wifi": "{icon} {essid}",
     "format-ethernet": "󰈀 wired",
     "format-disconnected": "󰤮 offline",
-    "format-icons": ["󰤯", "󰤟", "󰤢", "󰤥", "󰤨"],
+    "format-icons": [
+      "󰤯",
+      "󰤟",
+      "󰤢",
+      "󰤥",
+      "󰤨"
+    ],
     "tooltip-format-wifi": "{essid} ({signalStrength}%)\n{ipaddr}  ↓{bandwidthDownBytes} ↑{bandwidthUpBytes}",
     "tooltip-format-ethernet": "{ifname}: {ipaddr}",
     "max-length": 20,
@@ -110,8 +118,6 @@
     "on-click": "networkmanager_dmenu",
     "on-click-right": "nm-connection-editor"
   },
-
-  // Bluetooth: click = manager, right-click = power toggle
   "bluetooth": {
     "format": "󰂯",
     "format-off": "󰂲",
@@ -122,22 +128,39 @@
     "on-click": "blueman-manager",
     "on-click-right": "bluetoothctl show | grep -q 'Powered: yes' && bluetoothctl power off || bluetoothctl power on"
   },
-
   "power-profiles-daemon": {
     "format": "{icon}",
     "tooltip-format": "Power profile: {profile}",
-    "format-icons": { "performance": "󰓅", "balanced": "󰾅", "power-saver": "󰾆", "default": "󰾅" }
+    "format-icons": {
+      "performance": "󰓅",
+      "balanced": "󰾅",
+      "power-saver": "󰾆",
+      "default": "󰾅"
+    }
   },
-
   "battery": {
-    "states": { "warning": 25, "critical": 12 },
+    "states": {
+      "warning": 25,
+      "critical": 12
+    },
     "format": "{icon} {capacity}%",
     "format-charging": "󰂄 {capacity}%",
     "format-plugged": "󰚥 {capacity}%",
-    "format-icons": ["󰂎", "󰁺", "󰁻", "󰁼", "󰁽", "󰁾", "󰁿", "󰂀", "󰂁", "󰂂", "󰁹"],
+    "format-icons": [
+      "󰂎",
+      "󰁺",
+      "󰁻",
+      "󰁼",
+      "󰁽",
+      "󰁾",
+      "󰁿",
+      "󰂀",
+      "󰂁",
+      "󰂂",
+      "󰁹"
+    ],
     "tooltip-format": "{timeTo}  ({power:.1f} W)"
   },
-
   "custom/notification": {
     "tooltip": false,
     "format": "{icon}",
@@ -157,10 +180,73 @@
     "on-click-right": "swaync-client -d -sw",
     "escape": true
   },
-
   "custom/power": {
     "format": "⏻",
     "tooltip": false,
     "on-click": "pidof wlogout || wlogout -b 5 -p layer-shell"
+  },
+  "cpu": {
+    "format": "󰍛 {usage}%",
+    "interval": 3,
+    "tooltip": true,
+    "on-click": "kitty -e btop",
+    "states": {
+      "warning": 70,
+      "critical": 90
+    }
+  },
+  "memory": {
+    "format": "󰘚 {percentage}%",
+    "interval": 5,
+    "tooltip-format": "{used:0.1f} / {total:0.1f} GiB",
+    "on-click": "kitty -e btop",
+    "states": {
+      "warning": 75,
+      "critical": 90
+    }
+  },
+  "temperature": {
+    "hwmon-path-abs": "/sys/devices/platform/coretemp.0/hwmon",
+    "input-filename": "temp1_input",
+    "critical-threshold": 90,
+    "format": "{icon} {temperatureC}°",
+    "format-icons": [
+      "",
+      "",
+      "",
+      ""
+    ],
+    "interval": 5
+  },
+  "custom/hardware": {
+    "format": "󰘚",
+    "tooltip-format": "Hover for CPU / RAM / temp"
+  },
+  "group/hardware": {
+    "orientation": "inherit",
+    "drawer": {
+      "transition-duration": 400,
+      "transition-left-to-right": false,
+      "children-class": "drawer-child"
+    },
+    "modules": [
+      "custom/hardware",
+      "cpu",
+      "memory",
+      "temperature"
+    ]
+  },
+  "idle_inhibitor": {
+    "format": "{icon}",
+    "format-icons": {
+      "activated": "󰅶",
+      "deactivated": "󰾪"
+    },
+    "tooltip-format-activated": "Staying awake (idle disabled)",
+    "tooltip-format-deactivated": "Idle enabled"
+  },
+  "hyprland/language": {
+    "format": "󰌌 {short}",
+    "on-click": "hyprctl switchxkblayout current next"
   }
 }

@@ -1,0 +1,11 @@
+// "pills": one floating rounded bar, every module is its own colored pill.
+{
+  "include": ["~/.config/waybar/modules.jsonc"],
+  "layer": "top", "position": "top", "height": 34,
+  "margin-top": 6, "margin-left": 10, "margin-right": 10, "spacing": 4,
+  "modules-left":   ["custom/launcher", "hyprland/workspaces", "hyprland/window"],
+  "modules-center": ["clock"],
+  "modules-right":  ["mpris", "tray", "pulseaudio", "pulseaudio#mic", "backlight",
+                     "network", "bluetooth", "power-profiles-daemon", "battery",
+                     "custom/notification", "custom/power"]
+}

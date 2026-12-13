@@ -15,7 +15,8 @@ b("V",           exec("cliphist list | rofi -dmenu -p ' Clipboard' | cliphist de
 b("N",           exec("swaync-client -t -sw"))                         -- notification center
 b("W",           exec("networkmanager_dmenu"))                         -- wifi / network menu
 b("SHIFT + W",   exec(BIN .. "wallpaper --random"))
-b("SHIFT + B",   exec("pkill waybar; " .. APP .. "waybar"))            -- restart bar
+b("SHIFT + B",   exec(BIN .. "waybar-launch"))                         -- restart bar
+b("ALT + B",     exec(BIN .. "waybar-launch --next"))                  -- next bar style
 b("CTRL + Escape", exec(APP .. TERMINAL .. " -e btop"))
 hl.bind("CTRL + SHIFT + Escape", exec(APP .. TERMINAL .. " -e btop"))
 
