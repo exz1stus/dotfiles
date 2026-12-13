@@ -1,0 +1,46 @@
+# Packages that make up the Hyprland rice (installed by install.sh)
+# --- core session ---
+hyprland
+uwsm
+xdg-desktop-portal-hyprland
+xdg-desktop-portal-gtk
+hyprpolkitagent
+hyprland-qt-support
+qt5-wayland
+qt6-wayland
+# --- shell pieces ---
+waybar
+rofi
+swaync
+swayosd
+awww
+hyprlock
+hypridle
+wlogout
+# --- network / bluetooth / sound menus ---
+network-manager-applet
+networkmanager-dmenu
+nm-connection-editor
+blueman
+pavucontrol
+playerctl
+# --- utilities ---
+brightnessctl
+cliphist
+wl-clipboard
+hyprshot
+hyprpicker
+grim
+slurp
+jq
+libnotify
+xorg-xhost
+# --- look ---
+ttf-jetbrains-mono-nerd
+papirus-icon-theme
+adw-gtk-theme
+nwg-look
+qt6ct
+# --- dotfiles ---
+stow
+git

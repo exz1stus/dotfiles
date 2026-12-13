@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# wallpaper            -> restore last wallpaper (or a default)
+# wallpaper --random   -> random one from the wallpaper dirs
+# wallpaper FILE       -> set FILE
+set -u
+DIRS=("$HOME/Pictures/Wallpapers" /usr/share/wallpapers/cachyos-wallpapers)
+STATE="${XDG_STATE_HOME:-$HOME/.local/state}/wallpaper"
+DEFAULT=/usr/share/wallpapers/cachyos-wallpapers/Cachy_Topography.jpg
+mkdir -p "$(dirname "$STATE")"
+
+# wait (max 5s) for the daemon at login
+for _ in $(seq 50); do awww query >/dev/null 2>&1 && break; sleep 0.1; done
+
+pick_random() {
+  find "${DIRS[@]}" -maxdepth 1 -type f \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' -o -iname '*.gif' \) 2>/dev/null | shuf -n1
+}
+
+case "${1:-}" in
+  --random) img=$(pick_random) ;;
+  "")       img=$(cat "$STATE" 2>/dev/null); [[ -f "$img" ]] || img=$DEFAULT ;;
+  *)        img=$(realpath "$1") ;;
+esac
+[[ -f "$img" ]] || { notify-send "wallpaper" "No image found"; exit 1; }
+
+awww img "$img" --transition-type grow --transition-pos top-right \
+     --transition-duration 1.2 --transition-fps 144
+echo "$img" > "$STATE"

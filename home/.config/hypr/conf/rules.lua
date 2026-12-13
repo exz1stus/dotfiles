@@ -1,0 +1,39 @@
+-- https://wiki.hypr.land/configuring/core/rules/
+
+-- Ignore apps asking to maximize themselves
+hl.window_rule({ name = "suppress-maximize", match = { class = ".*" }, suppress_event = "maximize" })
+
+-- XWayland drag fix (upstream default)
+hl.window_rule({
+    name  = "fix-xwayland-drags",
+    match = { class = "^$", title = "^$", xwayland = true, float = true, fullscreen = false, pin = false },
+    no_focus = true,
+})
+
+-- Small utility windows float, centered
+local floaters = "^(org.pulseaudio.pavucontrol|pavucontrol|blueman-manager|.blueman-manager-wrapped|nm-connection-editor"
+              .. "|org.gnome.Calculator|gnome-calculator|qt6ct|nwg-look|xdg-desktop-portal-gtk|hyprland-share-picker"
+              .. "|hyprpolkitagent|org.hyprland.polkitagent|com.github.hluk.copyq)$"
+hl.window_rule({ name = "float-utils", match = { class = floaters }, float = true, center = true,
+                 size = { "monitor_w*0.45", "monitor_h*0.55" } })
+-- File pickers / dialogs
+hl.window_rule({ name = "float-dialogs",
+                 match = { title = "^(Open File.*|Save File.*|Save As.*|Open Folder.*|File Upload.*|Select.*|Choose.*)$" },
+                 float = true, center = true })
+
+-- Picture-in-Picture
+hl.window_rule({
+    name  = "pip",
+    match = { title = "^([Pp]icture[-\\s]?[Ii]n[-\\s]?[Pp]icture)(.*)$" },
+    float = true, pin = true, keep_aspect_ratio = true,
+    size  = { "monitor_w*0.25", "monitor_h*0.25" },
+})
+
+-- Games: no transparency, allow tearing-free fullscreen
+hl.window_rule({ name = "games-opaque", match = { class = "^(steam_app_.*|gamescope)$" }, opaque = true })
+hl.window_rule({ name = "video-opaque", match = { class = "^(mpv|vlc|firefox)$" }, opaque = true })
+
+-- Blur behind the bar, launcher, notifications and power menu
+for _, ns in ipairs({ "waybar", "rofi", "swaync-control-center", "swaync-notification-window", "logout_dialog", "swayosd" }) do
+    hl.layer_rule({ name = "blur-" .. ns, match = { namespace = "^" .. ns .. "$" }, blur = true, ignore_alpha = 0.3 })
+end

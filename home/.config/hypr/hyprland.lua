@@ -1,0 +1,11 @@
+-- Hyprland config (native, no shell framework)
+-- Wiki: https://wiki.hypr.land/configuring/
+-- Every module lives in ./conf/ ; edit those, not this file.
+
+require("conf.theme")      -- colors (Catppuccin Mocha) + default apps
+require("conf.monitors")
+require("conf.autostart")
+require("conf.look")       -- gaps, borders, blur, animations
+require("conf.input")
+require("conf.binds")
+require("conf.rules")      -- window + layer rules

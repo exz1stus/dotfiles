@@ -1,0 +1,56 @@
+/* rofi 2.x (native Wayland) — Catppuccin Mocha */
+configuration {
+  modi: "drun,run,window";
+  show-icons: true;
+  icon-theme: "Papirus-Dark";
+  font: "JetBrainsMono Nerd Font 12";
+  terminal: "kitty";
+  drun-display-format: "{name}";
+  display-drun: "  Apps";
+  display-run: "  Run";
+  display-window: "  Windows";
+  display-dmenu: "  ";
+  hover-select: true;
+  me-select-entry: "";
+  me-accept-entry: "MousePrimary";
+  matching: "fuzzy";
+  sort: true;
+}
+
+* {
+  base: #1e1e2ee6; mantle: #181825; surface0: #313244; surface1: #45475a;
+  text: #cdd6f4; subtext: #a6adc8; mauve: #cba6f7; blue: #89b4fa; red: #f38ba8;
+  background-color: transparent;
+  text-color: @text;
+}
+
+window {
+  width: 600px;
+  location: center;
+  anchor: center;
+  border: 2px;
+  border-color: @mauve;
+  border-radius: 16px;
+  background-color: @base;
+}
+mainbox  { padding: 16px; spacing: 12px; children: [ inputbar, message, listview, mode-switcher ]; }
+inputbar {
+  padding: 10px 14px;
+  border-radius: 12px;
+  background-color: @surface0;
+  spacing: 10px;
+  children: [ prompt, entry ];
+}
+prompt   { text-color: @mauve; }
+entry    { placeholder: "Search…"; placeholder-color: @subtext; cursor: text; }
+message  { padding: 8px; border-radius: 10px; background-color: @surface0; }
+listview { lines: 8; columns: 1; spacing: 4px; scrollbar: false; fixed-height: false; }
+element  { padding: 8px 12px; border-radius: 10px; spacing: 12px; }
+element-icon { size: 24px; }
+element-text { vertical-align: 0.5; }
+element selected.normal, element selected.active { background-color: @surface1; text-color: @mauve; }
+element-text selected { text-color: @mauve; }
+element normal.urgent { text-color: @red; }
+mode-switcher { spacing: 8px; }
+button   { padding: 6px; border-radius: 10px; background-color: @surface0; text-color: @subtext; }
+button selected { background-color: @mauve; text-color: #11111b; }

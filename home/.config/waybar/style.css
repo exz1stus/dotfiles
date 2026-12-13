@@ -1,0 +1,91 @@
+/* Catppuccin Mocha */
+@define-color base     #1e1e2e;
+@define-color mantle   #181825;
+@define-color crust    #11111b;
+@define-color surface0 #313244;
+@define-color surface1 #45475a;
+@define-color overlay0 #6c7086;
+@define-color text     #cdd6f4;
+@define-color subtext0 #a6adc8;
+@define-color lavender #b4befe;
+@define-color blue     #89b4fa;
+@define-color sapphire #74c7ec;
+@define-color teal     #94e2d5;
+@define-color green    #a6e3a1;
+@define-color yellow   #f9e2af;
+@define-color peach    #fab387;
+@define-color red      #f38ba8;
+@define-color mauve    #cba6f7;
+@define-color pink     #f5c2e7;
+
+* {
+  font-family: "JetBrainsMono Nerd Font", "Noto Sans", sans-serif;
+  font-size: 13px;
+  font-weight: bold;
+  min-height: 0;
+  border: none;
+  border-radius: 0;
+}
+
+window#waybar {
+  background: alpha(@base, 0.80);
+  border: 2px solid alpha(@surface1, 0.8);
+  border-radius: 14px;
+  color: @text;
+}
+
+tooltip {
+  background: @base;
+  border: 1px solid @mauve;
+  border-radius: 10px;
+}
+tooltip label { color: @text; }
+
+/* every module is a pill */
+#custom-launcher, #workspaces, #window, #clock, #mpris, #tray, #pulseaudio,
+#backlight, #network, #bluetooth, #power-profiles-daemon, #battery,
+#custom-notification, #custom-power {
+  background: @surface0;
+  border-radius: 10px;
+  margin: 4px 0;
+  padding: 0 10px;
+}
+
+#custom-launcher { color: @blue; font-size: 17px; margin-left: 5px; padding: 0 12px 0 10px; }
+#custom-power    { color: @red;  margin-right: 5px; padding: 0 12px; }
+
+#workspaces { padding: 0 4px; }
+#workspaces button {
+  color: @overlay0;
+  padding: 0 6px;
+  border-radius: 8px;
+  transition: all 0.2s ease;
+}
+#workspaces button.active { color: @mauve; background: alpha(@mauve, 0.15); }
+#workspaces button.empty  { color: @surface1; }
+#workspaces button.urgent { color: @red; }
+#workspaces button:hover  { background: @surface1; color: @text; }
+
+window#waybar.empty #window { background: transparent; }
+#window   { color: @subtext0; }
+#clock    { color: @lavender; }
+#mpris    { color: @green; }
+#pulseaudio          { color: @peach; }
+#pulseaudio.mic      { color: @pink; }
+#pulseaudio.muted, #pulseaudio.source-muted { color: @overlay0; }
+#backlight           { color: @yellow; }
+#network             { color: @teal; }
+#network.disconnected{ color: @overlay0; }
+#bluetooth           { color: @blue; }
+#bluetooth.off, #bluetooth.disabled { color: @overlay0; }
+#power-profiles-daemon             { color: @sapphire; }
+#power-profiles-daemon.performance { color: @red; }
+#power-profiles-daemon.power-saver { color: @green; }
+#battery             { color: @green; }
+#battery.charging, #battery.plugged { color: @teal; }
+#battery.warning:not(.charging)    { color: @peach; }
+#battery.critical:not(.charging)   { color: @red; animation: blink 1s steps(2) infinite; }
+#custom-notification { color: @lavender; }
+#tray > .needs-attention { background: @red; }
+
+@keyframes blink { to { color: @base; background: @red; } }

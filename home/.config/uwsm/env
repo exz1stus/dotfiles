@@ -1,0 +1,18 @@
+# Session environment (read by uwsm at login; log out/in after editing)
+export BROWSER=firefox
+export TERMINAL=kitty
+export QT_QPA_PLATFORM="wayland;xcb"
+export QT_QPA_PLATFORMTHEME="qt6ct"
+export ELECTRON_OZONE_PLATFORM_HINT=auto
+export MOZ_ENABLE_WAYLAND=1
+export HYPRCURSOR_THEME="Bibata-Modern-Ice"
+export HYPRCURSOR_SIZE=24
+export XCURSOR_THEME="Bibata-Modern-Ice"
+export XCURSOR_SIZE=24
+
+# Hybrid laptop (Intel iGPU + RTX 4050): Hyprland renders on the Intel GPU
+# (battery friendly); start heavy apps on NVIDIA with:  prime-run <app>
+# Do NOT enable the NVIDIA-only variables below unless the RTX drives the display.
+# export GBM_BACKEND=nvidia-drm
+# export __GLX_VENDOR_LIBRARY_NAME=nvidia
+# export LIBVA_DRIVER_NAME=nvidia

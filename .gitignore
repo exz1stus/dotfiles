@@ -1,0 +1,6 @@
+*.bak
+*~
+# runtime state apps write into linked config dirs
+home/.config/fish/fish_variables
+home/.config/gtk-3.0/bookmarks
+home/.config/kitty/themes/
