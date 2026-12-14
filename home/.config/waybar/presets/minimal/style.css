@@ -1,4 +1,6 @@
-/* minimal: transparent bar, pure-black rounded islands, white text */
+/* minimal: transparent bar, pure-black rounded islands, white text
+   size knobs: font-size (below), island corners 19px (= bar height / 2, see config.jsonc),
+   island inner padding (#workspaces / #clock / #status / #custom-media ... padding). */
 * {
   font-family: "Inter", "JetBrainsMono Nerd Font Propo", sans-serif;
   font-size: 14px;

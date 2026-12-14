@@ -159,8 +159,9 @@ emit_info() { # instance name status artist title album position length
     tip+=$'\n\n'"<tt>$(mmss "$pos") ${bar}<span alpha='35%'>${rest}</span> $(mmss "$len")</tt>"
   fi
   local src=${SRC_LABEL:-${name^}}; is_browser "$name" && [[ $src != "${name^}" ]] && src+=" · ${name^}"
+  printf '%s' "$src" > "$RUN/source"   # read by waybar-media-popup
   tip+=$'\n'"<small>$(pango "$src") · ${status,,}</small>"
-  tip+=$'\n'"<small><span alpha='55%'>click: player panel · middle: play/pause · right: go to app · scroll: skip</span></small>"
+  tip+=$'\n'"<small><span alpha='55%'>click: cover · middle: play/pause · right: go to app · scroll: skip</span></small>"
 
   jq -cn --arg t "$(pango "$line")" --arg tip "$tip" --arg c "${status,,}" \
     '{text:$t, tooltip:$tip, class:$c, alt:$c}'

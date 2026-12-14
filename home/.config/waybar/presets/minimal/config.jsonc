@@ -2,7 +2,15 @@
 // numbered workspaces, English calendar (weeks start Monday).
 {
   "include": ["~/.config/waybar/modules.jsonc"],
-  "layer": "top", "position": "top", "height": 38,
+  // ---- size knobs ------------------------------------------------------------------
+  // height: bar (= island) height in px. If you change it, set the island corner radius in
+  //   style.css to height/2 for full pills, and BAR_BOTTOM in ~/.local/bin/waybar-media-popup.
+  // width: unset = full monitor width minus margin-left/right. A number makes the bar that
+  //   wide, centred. Island widths come from their content + padding in style.css.
+  // margin-*: gap between the bar and the screen edges.
+  "layer": "top", "position": "top",
+  "height": 38,
+  // "width": 1600,
   "margin-top": 6, "margin-left": 10, "margin-right": 10, "spacing": 0,
 
   "modules-left":   ["hyprland/workspaces", "group/player"],
@@ -13,18 +21,18 @@
                     "modules": ["tray", "pulseaudio", "battery", "custom/notification"] },
 
   // Media island: any MPRIS player (Spotify app/web, YouTube, YT Music, SoundCloud, mpv...).
-  // Site favicon / app icon + track; hidden while nothing plays. Click opens the swaync
-  // panel (its mpris widget has the cover art + full controls). Script: ~/.local/bin/waybar-media
+  // Site favicon / app icon + track; hidden while nothing plays. Click opens a cover-art
+  // popup (~/.local/bin/waybar-media-popup). Script: ~/.local/bin/waybar-media
   "group/player": { "orientation": "inherit",
                     "modules": ["image#media", "custom/media", "custom/media-prev", "custom/media-toggle", "custom/media-next"] },
   "image#media": {
     "exec": "~/.local/bin/waybar-media icon", "size": 16, "signal": 8,
-    "on-click": "swaync-client -t -sw", "on-click-middle": "~/.local/bin/waybar-media play-pause",
+    "on-click": "~/.local/bin/waybar-media-popup", "on-click-middle": "~/.local/bin/waybar-media play-pause",
     "on-click-right": "~/.local/bin/waybar-media raise"
   },
   "custom/media": {
     "exec": "~/.local/bin/waybar-media info", "return-type": "json", "escape": false,
-    "on-click": "swaync-client -t -sw", "on-click-middle": "~/.local/bin/waybar-media play-pause",
+    "on-click": "~/.local/bin/waybar-media-popup", "on-click-middle": "~/.local/bin/waybar-media play-pause",
     "on-click-right": "~/.local/bin/waybar-media raise",
     "on-scroll-up": "~/.local/bin/waybar-media next", "on-scroll-down": "~/.local/bin/waybar-media prev"
   },
