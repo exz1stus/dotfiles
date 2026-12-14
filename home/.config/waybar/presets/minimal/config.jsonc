@@ -21,8 +21,9 @@
                     "modules": ["tray", "pulseaudio", "battery", "custom/notification"] },
 
   // Media island: any MPRIS player (Spotify app/web, YouTube, YT Music, SoundCloud, mpv...).
-  // Site favicon / app icon + track; hidden while nothing plays. Click opens a cover-art
-  // popup (~/.local/bin/waybar-media-popup). Script: ~/.local/bin/waybar-media
+  // Site favicon / app icon + track; hidden while nothing plays. Click expands the island
+  // into a cover-art card, Dynamic-Island style (~/.local/bin/waybar-media-popup; its size,
+  // speed and timings are knobs at the top of that file). Script: ~/.local/bin/waybar-media
   "group/player": { "orientation": "inherit",
                     "modules": ["image#media", "custom/media", "custom/media-prev", "custom/media-toggle", "custom/media-next"] },
   "image#media": {

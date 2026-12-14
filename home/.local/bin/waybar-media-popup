@@ -1,52 +1,65 @@
 #!/usr/bin/env python3
-"""Album-cover popup for the waybar media island.
+"""Expanding media island for waybar.
 
-Run it to open a card under the cursor (cover, title/artist/album, progress, controls);
-run it again, press Escape or click elsewhere to close. Follows the player the bar shows
+Run it (waybar on-click) and the media island grows, with a spring animation, into a wide
+card: cover, title / artist / album, controls, progress. Run it again, press Escape or move
+the pointer away and it shrinks back into the island.
+
+How: a transparent layer-shell overlay is placed exactly over the waybar island (found by
+reading one pixel row of the screen for the island's top border) and animates a black pill
+from the island's rectangle to the card's. Follows the player the bar shows
 ($XDG_RUNTIME_DIR/waybar-media/player, written by waybar-media).
 """
-import hashlib, json, math, os, signal, subprocess, sys, urllib.parse, urllib.request
+import hashlib, json, math, os, signal, subprocess, sys, time, urllib.parse, urllib.request
 
 import gi
 gi.require_version("Gtk", "3.0")
 gi.require_version("Gdk", "3.0")
 gi.require_version("GdkPixbuf", "2.0")
 gi.require_version("GtkLayerShell", "0.1")
+gi.require_foreign("cairo")
+import cairo
 from gi.repository import Gdk, GdkPixbuf, GLib, Gtk, GtkLayerShell
 
+sys.dont_write_bytecode = True
 RUN = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "waybar-media")
 CACHE = os.path.join(os.environ.get("XDG_CACHE_HOME", os.path.expanduser("~/.cache")), "waybar-media")
 PIDFILE = os.path.join(RUN, "popup.pid")
+WAYBAR_MEDIA = os.path.expanduser("~/.local/bin/waybar-media")
 
-# --- look & placement (play with these) ---------------------------------------------
-WIDTH = 300          # card width; the cover fills it minus PAD on each side
-PAD = 14
-RADIUS = 19          # card corners (match the bar islands)
-COVER_RADIUS = 12
-BAR_BOTTOM = 6 + 38  # waybar margin-top + height: the card opens GAP below the bar
-GAP = 8
-LEAVE_CLOSE_MS = 600      # close this long after the pointer leaves the card
-NO_HOVER_CLOSE_MS = 4000  # ...or if it never goes onto the card
+# ---- knobs (play with these) ---------------------------------------------------------
+BAR_TOP = 6            # waybar "margin-top"
+BAR_HEIGHT = 38        # waybar "height"; island corner radius is half of it
+CARD_W, CARD_H = 540, 150   # expanded size
+CARD_RADIUS = 34
+PAD = 16
+COVER = CARD_H - 2 * PAD - 26   # square cover; the progress row sits under it
+COVER_RADIUS = 14
+EXPAND_MS, COLLAPSE_MS = 520, 300
+LEAVE_CLOSE_MS = 700        # shrink this long after the pointer leaves the card
+NO_HOVER_CLOSE_MS = 4000    # ...or if it never goes onto it
+BORDER = (0x1c / 255,) * 3  # island border colour, also used to find the island on screen
 
 CSS = b"""
 window { background: transparent; }
-#card { background: #000000; border: 1px solid #1c1c1c; border-radius: %d px; padding: %p px; }
-#title  { color: #ffffff; font: 700 15px Inter; }
+#title  { color: #ffffff; font: 700 16px Inter; }
 #artist { color: #bdbdbd; font: 600 13px Inter; }
 #album  { color: #6a6a6a; font: italic 500 12px Inter; }
+#source { color: #4a4a4a; font: 600 11px Inter; }
 #time   { color: #8a8a8a; font: 600 11px "JetBrainsMono Nerd Font"; }
-#source { color: #555555; font: 600 11px Inter; }
-progressbar trough { min-height: 4px; background: #262626; border-radius: 2px; border: none; }
+progressbar trough   { min-height: 4px; background: #262626; border-radius: 2px; border: none; }
 progressbar progress { min-height: 4px; background: #ffffff; border-radius: 2px; border: none; }
-button { background: transparent; border: none; box-shadow: none; color: #bdbdbd;
-         font: 20px "JetBrainsMono Nerd Font"; padding: 2px 14px; border-radius: 99px; }
+button { background: transparent; border: none; box-shadow: none; color: #d0d0d0;
+         font: 22px "JetBrainsMono Nerd Font"; padding: 4px 10px; border-radius: 99px; min-width: 0; }
 button:hover { background: #262626; color: #ffffff; }
-""".replace(b"%d px", b"%dpx" % RADIUS).replace(b"%p px", b"%dpx" % PAD)
+button#play { font-size: 28px; }
+"""
 
 
+# ---- helpers ------------------------------------------------------------------------
 def sh(*args):
     try:
-        return subprocess.run(args, capture_output=True, text=True, timeout=2).stdout.strip()
+        return subprocess.run(args, capture_output=True, timeout=2).stdout.decode(errors="replace").strip()
     except Exception:
         return ""
 
@@ -67,16 +80,21 @@ def metadata(p):
     if not p:
         return None
     out = sh("playerctl", "-p", p, "metadata", "--format", "\x1f".join("{{%s}}" % f for f in FIELDS))
-    if not out:
-        return None
-    m = dict(zip(FIELDS, out.split("\x1f")))
-    return m if m.get("status") not in (None, "", "Stopped") else None
+    m = dict(zip(FIELDS, out.split("\x1f"))) if out else {}
+    return m if m.get("status") in ("Playing", "Paused") else None
+
+
+def source_label(m):
+    try:
+        with open(os.path.join(RUN, "source")) as f:
+            src = f.read().strip()
+    except OSError:
+        src = ""
+    return (src or m["playerName"].capitalize()) + " · " + m["status"].lower()
 
 
 def art_file(url):
     """Local path for an artUrl (file:// as is, http(s) downloaded once into the cache)."""
-    if not url:
-        return None
     if url.startswith("file://"):
         path = urllib.parse.unquote(url[7:])
         return path if os.path.exists(path) else None
@@ -98,188 +116,318 @@ def mmss(us):
     return f"{s // 60}:{s % 60:02d}"
 
 
+def rounded(cr, x, y, w, h, r):
+    r = max(0, min(r, w / 2, h / 2))
+    cr.new_sub_path()
+    cr.arc(x + w - r, y + r, r, -math.pi / 2, 0)
+    cr.arc(x + w - r, y + h - r, r, 0, math.pi / 2)
+    cr.arc(x + r, y + h - r, r, math.pi / 2, math.pi)
+    cr.arc(x + r, y + r, r, math.pi, 3 * math.pi / 2)
+    cr.close_path()
+
+
+def spring(t):   # ease-out with a little overshoot (expand)
+    c = 1.35
+    return 1 + (c + 1) * (t - 1) ** 3 + c * (t - 1) ** 2
+
+
+def smooth(t):   # ease-in-out cubic (collapse)
+    return 4 * t ** 3 if t < 0.5 else 1 - (-2 * t + 2) ** 3 / 2
+
+
+def lerp(a, b, t):
+    return a + (b - a) * t
+
+
+# ---- where is the island? -----------------------------------------------------------
+def cursor_monitor():
+    fake = os.environ.get("WAYBAR_ISLAND_AT")   # "x,y": pretend the cursor is there (testing)
+    cur = (dict(zip("xy", map(int, fake.split(",")))) if fake
+           else json.loads(sh("hyprctl", "cursorpos", "-j") or "{}"))
+    for m in json.loads(sh("hyprctl", "monitors", "-j") or "[]"):
+        w, h = m["width"] / m["scale"], m["height"] / m["scale"]
+        if m["x"] <= cur.get("x", -1) < m["x"] + w and m["y"] <= cur.get("y", -1) < m["y"] + h:
+            return cur, m, w
+    raise LookupError("cursor not on a monitor")
+
+
+def find_island(cur, mon, mon_w):
+    """(left, width) of the bar island under the cursor, monitor-local logical px.
+    Reads the bar's top border row: an island is a run of BORDER-coloured pixels there
+    (only its flat part, the rounded ends add about radius - 4 px on each side)."""
+    raw = subprocess.run(["grim", "-g", f"{mon['x']},{mon['y'] + BAR_TOP} {int(mon_w)}x1", "-t", "ppm", "-"],
+                         capture_output=True, timeout=2).stdout
+    _magic, size, _max, px = raw.split(b"\n", 3)
+    n = int(size.split()[0]); k = n / mon_w            # physical px per logical px
+    want = [round(c * 255) for c in BORDER]
+    is_border = lambda i: 0 <= i < n and all(abs(px[3 * i + j] - want[j]) <= 8 for j in range(3))
+    i = int((cur["x"] - mon["x"]) * k)
+    i = next((i + d for d in sorted(range(-60, 61), key=abs) if is_border(i + d)), None)
+    if i is None:
+        raise LookupError("no island under the cursor")
+    l = r = i
+    while is_border(l - 1): l -= 1
+    while is_border(r + 1): r += 1
+    grow = BAR_HEIGHT / 2 - 4
+    return l / k - grow, (r - l + 1) / k + 2 * grow
+
+
+# ---- the island ---------------------------------------------------------------------
 class Cover(Gtk.DrawingArea):
-    """Cover art scaled to the card width, rounded corners, aspect kept (YouTube is 16:9)."""
-    def __init__(self, width):
+    def __init__(self, size):
         super().__init__()
-        self.width, self.pixbuf = width, None
+        self.size, self.pixbuf = size, None
+        self.set_size_request(size, size)
         self.connect("draw", self.on_draw)
-        self.set_size_request(width, width)
 
     def set_file(self, path):
         self.pixbuf = None
-        if path:
-            try:
-                pb = GdkPixbuf.Pixbuf.new_from_file(path)
-                h = max(1, round(self.width * pb.get_height() / pb.get_width()))
-                self.pixbuf = pb.scale_simple(self.width, h, GdkPixbuf.InterpType.BILINEAR)
-            except GLib.Error:
-                pass
-        self.set_size_request(self.width, self.pixbuf.get_height() if self.pixbuf else 0)
-        self.set_visible(self.pixbuf is not None)
+        try:
+            pb = GdkPixbuf.Pixbuf.new_from_file(path) if path else None
+        except GLib.Error:
+            pb = None
+        if pb:   # centre-crop to a square (YouTube thumbnails are 16:9), then scale
+            s = min(pb.get_width(), pb.get_height())
+            pb = pb.new_subpixbuf((pb.get_width() - s) // 2, (pb.get_height() - s) // 2, s, s)
+            self.pixbuf = pb.scale_simple(self.size, self.size, GdkPixbuf.InterpType.HYPER)
         self.queue_draw()
 
     def on_draw(self, _w, cr):
-        if not self.pixbuf:
-            return
-        w, h, r = self.pixbuf.get_width(), self.pixbuf.get_height(), COVER_RADIUS
-        cr.new_sub_path()
-        cr.arc(w - r, r, r, -math.pi / 2, 0)
-        cr.arc(w - r, h - r, r, 0, math.pi / 2)
-        cr.arc(r, h - r, r, math.pi / 2, math.pi)
-        cr.arc(r, r, r, math.pi, 3 * math.pi / 2)
-        cr.close_path()
-        cr.clip()
-        Gdk.cairo_set_source_pixbuf(cr, self.pixbuf, 0, 0)
-        cr.paint()
+        self.drawn = True
+        rounded(cr, 0, 0, self.size, self.size, COVER_RADIUS)
+        if self.pixbuf:
+            cr.clip()
+            Gdk.cairo_set_source_pixbuf(cr, self.pixbuf, 0, 0)
+            cr.paint()
+        else:
+            cr.set_source_rgb(0.1, 0.1, 0.1); cr.fill()
 
 
 def label(name, xalign=0.0, ellipsize=True):
     lb = Gtk.Label(xalign=xalign)
     lb.set_name(name)
     if ellipsize:
-        lb.set_ellipsize(3)  # Pango.EllipsizeMode.END
+        lb.set_ellipsize(3)  # END
         lb.set_max_width_chars(1)
     return lb
 
 
-class Popup(Gtk.Window):
+class Island(Gtk.Window):
     def __init__(self):
         super().__init__()
-        self.art_url = None
+        self.closing, self.drawn = False, False
+        self.set_app_paintable(True)
+        visual = self.get_screen().get_rgba_visual()
+        if visual:
+            self.set_visual(visual)
+
+        # geometry: island rect -> card rect, both relative to this window
+        try:
+            cur, mon, mon_w = cursor_monitor()
+            try:
+                il, iw = find_island(cur, mon, mon_w)
+            except Exception:
+                iw = 320; il = cur["x"] - mon["x"] - iw / 2
+            gmon = Gdk.Display.get_default().get_monitor_at_point(int(cur["x"]), int(cur["y"]))
+        except Exception:
+            mon_w, il, iw, gmon = 1920, 160, 320, None
+        cl = min(max(10, il + iw / 2 - CARD_W / 2), mon_w - CARD_W - 10)
+        slack = 14   # room for the spring overshoot
+        wx = max(0, min(il, cl) - slack)
+        ww = max(il + iw, cl + CARD_W) + slack - wx
+        self.island = (il - wx, 0, iw, BAR_HEIGHT)
+        self.card = (cl - wx, 0, CARD_W, CARD_H)
+        self.rect = self.island
+
         GtkLayerShell.init_for_window(self)
-        GtkLayerShell.set_namespace(self, "waybar-media-popup")
+        GtkLayerShell.set_namespace(self, "waybar-media-island")
         GtkLayerShell.set_layer(self, GtkLayerShell.Layer.OVERLAY)
         GtkLayerShell.set_keyboard_mode(self, GtkLayerShell.KeyboardMode.ON_DEMAND)
-        self.place()
-
-        card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
-        card.set_name("card")
-        ev = Gtk.EventBox(); ev.add(card); self.add(ev)
-
-        self.cover = Cover(WIDTH - 2 * PAD - 2)  # minus padding and 1px borders
-        cover_click = Gtk.EventBox(); cover_click.add(self.cover)
-        cover_click.connect("button-press-event", lambda *_: (sh(os.path.expanduser("~/.local/bin/waybar-media"), "raise"), self.quit()))
-        card.pack_start(cover_click, False, False, 0)
-
-        self.title, self.artist, self.album = label("title"), label("artist"), label("album")
-        self.title.set_margin_top(10)
-        for w in (self.title, self.artist, self.album):
-            card.pack_start(w, False, False, 0)
-
-        self.progress = Gtk.ProgressBar(); self.progress.set_margin_top(10)
-        card.pack_start(self.progress, False, False, 0)
-        times = Gtk.Box()
-        self.pos, self.len = label("time", 0, False), label("time", 1, False)
-        times.pack_start(self.pos, True, True, 0); times.pack_end(self.len, True, True, 0)
-        card.pack_start(times, False, False, 0)
-
-        ctl = Gtk.Box(spacing=6, halign=Gtk.Align.CENTER)
-        self.play = Gtk.Button(label="󰏤")
-        for text, cmd in (("󰒮", "previous"), (None, "play-pause"), ("󰒭", "next")):
-            b = self.play if text is None else Gtk.Button(label=text)
-            b.connect("clicked", lambda _b, c=cmd: (sh("playerctl", "-p", player(), c), self.refresh()))
-            ctl.pack_start(b, False, False, 0)
-        card.pack_start(ctl, False, False, 4)
-        self.source = label("source", 0.5)
-        card.pack_start(self.source, False, False, 0)
-
-        # Closing: Escape, clicking the island again, the pointer leaving the card, or the
-        # pointer never reaching it. (Not focus-out: Hyprland's focus-follows-mouse drops
-        # an on-demand layer's focus at random.)
-        self.hovered, self.leave_timer = False, None
-        self.connect("key-press-event", lambda _w, e: e.keyval == Gdk.KEY_Escape and self.quit())
-        ev.add_events(Gdk.EventMask.ENTER_NOTIFY_MASK | Gdk.EventMask.LEAVE_NOTIFY_MASK)
-        ev.connect("enter-notify-event", self.on_enter)
-        ev.connect("leave-notify-event", self.on_leave)
-        GLib.timeout_add(NO_HOVER_CLOSE_MS, lambda: self.hovered or self.quit())
-        self.set_size_request(WIDTH, -1)
-        self.show_all()
-        self.refresh()
-        GLib.timeout_add(1000, self.refresh)
-
-    def place(self):
-        """Top-left anchored on the monitor under the cursor, centred on the cursor's x."""
-        try:
-            cur = json.loads(sh("hyprctl", "cursorpos", "-j"))
-            mon = next(m for m in json.loads(sh("hyprctl", "monitors", "-j"))
-                       if m["x"] <= cur["x"] < m["x"] + m["width"] / m["scale"]
-                       and m["y"] <= cur["y"] < m["y"] + m["height"] / m["scale"])
-            display = Gdk.Display.get_default()
-            gmon = display.get_monitor_at_point(int(cur["x"]), int(cur["y"]))
+        GtkLayerShell.set_exclusive_zone(self, -1)   # sit on top of the bar, not below it
+        if gmon:
             GtkLayerShell.set_monitor(self, gmon)
-            mon_w = mon["width"] / mon["scale"]
-            left = min(max(10, cur["x"] - mon["x"] - WIDTH / 2), mon_w - WIDTH - 10)
-        except Exception:
-            left = 10
         for edge in (GtkLayerShell.Edge.TOP, GtkLayerShell.Edge.LEFT):
             GtkLayerShell.set_anchor(self, edge, True)
-        GtkLayerShell.set_margin(self, GtkLayerShell.Edge.TOP, BAR_BOTTOM + GAP)
-        GtkLayerShell.set_margin(self, GtkLayerShell.Edge.LEFT, int(left))
+        GtkLayerShell.set_margin(self, GtkLayerShell.Edge.TOP, BAR_TOP)
+        GtkLayerShell.set_margin(self, GtkLayerShell.Edge.LEFT, int(wx))
+        self.set_size_request(int(ww), CARD_H + slack)
+
+        self.build()
+        self.connect("draw", self.on_draw)
+        self.connect("key-press-event", lambda _w, e: e.keyval == Gdk.KEY_Escape and self.collapse())
+
+        # pointer: shrink when it leaves the card, or if it never comes
+        self.hovered, self.leave_timer = False, None
+        self.add_events(Gdk.EventMask.ENTER_NOTIFY_MASK | Gdk.EventMask.LEAVE_NOTIFY_MASK)
+        self.connect("enter-notify-event", self.on_enter)
+        self.connect("leave-notify-event", self.on_leave)
+        GLib.timeout_add(NO_HOVER_CLOSE_MS, lambda: self.hovered or self.collapse())
+
+        self.show_all()
+        self.content.set_opacity(0)
+        self.set_input(self.island)
+        if self.refresh():
+            GLib.timeout_add(500, self.refresh)
+            self.animate(self.island, self.card, EXPAND_MS, spring)
+
+    # -- content ------------------------------------------------------------------------
+    def build(self):
+        fixed = Gtk.Fixed(); self.add(fixed)
+        cx, _, cw, ch = self.card
+        grid = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        grid.set_size_request(int(cw - 2 * PAD), int(ch - 2 * PAD))
+        fixed.put(grid, int(cx + PAD), PAD)
+        self.content = grid
+
+        top = Gtk.Box(spacing=14)
+        grid.pack_start(top, True, True, 0)
+        self.cover = Cover(COVER)
+        cover_ev = Gtk.EventBox(); cover_ev.add(self.cover)
+        cover_ev.connect("button-press-event", lambda *_: (sh(WAYBAR_MEDIA, "raise"), self.collapse()))
+        top.pack_start(cover_ev, False, False, 0)
+
+        text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, valign=Gtk.Align.CENTER)
+        self.title, self.artist, self.album, self.source = (label(n) for n in ("title", "artist", "album", "source"))
+        for w in (self.title, self.artist, self.album, self.source):
+            text.pack_start(w, False, False, 0)
+        self.source.set_margin_top(4)
+        top.pack_start(text, True, True, 0)
+
+        ctl = Gtk.Box(spacing=2, valign=Gtk.Align.CENTER)
+        self.play = Gtk.Button(label="󰏤"); self.play.set_name("play")
+        for glyph, cmd in (("󰒮", "previous"), (None, "play-pause"), ("󰒭", "next")):
+            b = self.play if glyph is None else Gtk.Button(label=glyph)
+            b.set_can_focus(False)
+            b.connect("clicked", lambda _b, c=cmd: (sh("playerctl", "-p", player(), c), self.refresh()))
+            ctl.pack_start(b, False, False, 0)
+        top.pack_end(ctl, False, False, 0)
+
+        row = Gtk.Box(spacing=10)
+        self.pos, self.len = label("time", 0, False), label("time", 1, False)
+        self.progress = Gtk.ProgressBar(valign=Gtk.Align.CENTER)
+        row.pack_start(self.pos, False, False, 0)
+        row.pack_start(self.progress, True, True, 0)
+        row.pack_start(self.len, False, False, 0)
+        grid.pack_end(row, False, False, 0)
+        self.art_url = None
 
     def refresh(self):
+        if self.closing:
+            return False
         m = metadata(player())
         if not m:
-            self.quit()
+            self.collapse()
             return False
         if m["mpris:artUrl"] != self.art_url:
             self.art_url = m["mpris:artUrl"]
-            self.cover.set_file(art_file(self.art_url))
+            self.cover.set_file(art_file(self.art_url) if self.art_url else None)
         self.title.set_text(m["title"] or "—")
         self.artist.set_text(m["artist"]); self.artist.set_visible(bool(m["artist"]))
         self.album.set_text(m["album"]); self.album.set_visible(bool(m["album"]))
+        self.source.set_text(source_label(m))
         length, pos = int(m["mpris:length"] or 0), int(float(m["position"] or 0))
         self.progress.set_fraction(min(1.0, pos / length) if length else 0.0)
         self.pos.set_text(mmss(pos)); self.len.set_text(mmss(length) if length else "")
         self.play.set_label("󰏤" if m["status"] == "Playing" else "󰐊")
-        try:
-            with open(os.path.join(RUN, "source")) as f:
-                src = f.read().strip()
-        except OSError:
-            src = ""
-        self.source.set_text((src or m["playerName"].capitalize()) + " · " + m["status"].lower())
+        return True
+
+    # -- animation ----------------------------------------------------------------------
+    def animate(self, src, dst, ms, ease, done=None):
+        start = None
+
+        def tick():
+            nonlocal start
+            if not self.drawn:      # the clock starts at the first frame actually on screen
+                return True
+            start = start or time.monotonic()
+            t = min(1.0, (time.monotonic() - start) * 1000 / ms)
+            e = ease(t)
+            self.rect = tuple(lerp(a, b, e) for a, b in zip(src, dst))
+            # content fades in late while expanding, out early while collapsing
+            grow = (self.rect[3] - BAR_HEIGHT) / (CARD_H - BAR_HEIGHT)
+            self.content.set_opacity(max(0.0, min(1.0, (grow - 0.6) / 0.4)))
+            self.queue_draw()
+            if t >= 1.0:
+                if done:
+                    done()
+                return False
+            return True
+
+        # clicks: the card area while open; only the island while shrinking
+        self.set_input(dst if dst == self.card else self.island)
+        GLib.timeout_add(8, tick)
+
+    def collapse(self, *_):
+        if not self.closing:
+            self.closing = True
+            self.animate(self.rect, self.island, COLLAPSE_MS, smooth, self.quit)
+        return False
+
+    def set_input(self, r):
+        x, y, w, h = (int(v) for v in r)
+        self.input_shape_combine_region(cairo.Region(cairo.RectangleInt(x, y, w, h)))
+
+    def on_draw(self, _w, cr):
+        self.drawn = True
+        cr.set_operator(cairo.OPERATOR_SOURCE)
+        cr.set_source_rgba(0, 0, 0, 0); cr.paint()
+        cr.set_operator(cairo.OPERATOR_OVER)
+        x, y, w, h = self.rect
+        grow = max(0.0, min(1.0, (h - BAR_HEIGHT) / (CARD_H - BAR_HEIGHT)))
+        r = lerp(BAR_HEIGHT / 2, CARD_RADIUS, grow)
+        rounded(cr, x + 0.5, y + 0.5, w - 1, h - 1, r)
+        cr.set_source_rgb(0, 0, 0); cr.fill_preserve()
+        cr.set_source_rgb(*BORDER); cr.set_line_width(1); cr.stroke()
+        # children only inside the current (animating) shape
+        rounded(cr, x + 1, y + 1, w - 2, h - 2, r)
+        cr.clip()
+        self.propagate_draw(self.get_child(), cr)
         return True
 
     def on_enter(self, _w, e):
-        if e.detail == Gdk.NotifyType.INFERIOR:   # moving between child widgets
+        if e.detail == Gdk.NotifyType.INFERIOR:
             return
         self.hovered = True
         if self.leave_timer:
             GLib.source_remove(self.leave_timer); self.leave_timer = None
 
     def on_leave(self, _w, e):
-        if e.detail == Gdk.NotifyType.INFERIOR:
+        if e.detail == Gdk.NotifyType.INFERIOR or self.leave_timer:
             return
-        self.leave_timer = GLib.timeout_add(LEAVE_CLOSE_MS, self.quit)
+        self.leave_timer = GLib.timeout_add(LEAVE_CLOSE_MS, self.collapse)
 
-    def quit(self, *_):
+    def quit(self):
         try:
             os.remove(PIDFILE)
         except OSError:
             pass
         Gtk.main_quit()
-        return True
 
 
 def main():
     os.makedirs(RUN, exist_ok=True)
-    # second click on the island: close the open popup instead of opening another
+    # clicking the island while it is open: shrink the open one instead of opening another
     try:
         with open(PIDFILE) as f:
-            pid = int(f.read())
-        os.kill(pid, signal.SIGTERM)
-        os.remove(PIDFILE)
+            os.kill(int(f.read()), signal.SIGUSR1)
         return
     except (OSError, ValueError):
         pass
     with open(PIDFILE, "w") as f:
         f.write(str(os.getpid()))
-    signal.signal(signal.SIGTERM, lambda *_: GLib.idle_add(Gtk.main_quit))
+
+    # Hyprland's own fade/slide for new layers would fight the expand animation. A named
+    # rule is replaced when re-added, so (re)registering it on every launch is harmless.
+    subprocess.Popen(["hyprctl", "dispatch", 'function() hl.layer_rule({ name = "waybar-media-island", '
+                      'match = { namespace = "^waybar-media-island$" }, no_anim = true }) end'],
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
     style = Gtk.CssProvider(); style.load_from_data(CSS)
     Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), style,
                                              Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
-    Popup()
+    island = Island()
+    for sig in (signal.SIGUSR1, signal.SIGTERM):
+        signal.signal(sig, lambda *_: GLib.idle_add(island.collapse))
     Gtk.main()
 
 
