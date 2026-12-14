@@ -27,6 +27,7 @@ New app config:  `mv ~/.config/foo ~/.dotfiles/home/.config/ && cd ~/.dotfiles &
 | Clipboard        | cliphist                          | —                              |
 | Screenshots      | hyprshot                          | → `~/Pictures/Screenshots`     |
 | Polkit           | hyprpolkitagent (user service)    | —                              |
+| Package lists    | pacman hook `zz-dotfiles-pkglist` (`scripts/pkglist-hook.sh`) | `packages/pacman.txt`, `aur.txt` — rewritten after every pacman run; commit them yourself |
 
 ## Keybinds and actions (SUPER = Windows key)
 Everything a key can do is an **action**, defined once with an id, a description and its default keys:

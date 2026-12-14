@@ -68,8 +68,8 @@ systemctl --user daemon-reload
 systemctl --user enable hyprpolkitagent.service 2>/dev/null || echo "   (hyprpolkitagent.service not found, skipped)"
 fc-cache -f >/dev/null
 
-say "8/8  Recording package lists"
-pacman -Qqen > "$DOT/packages/pacman.txt"
-pacman -Qqem > "$DOT/packages/aur.txt" || true
+say "8/8  Recording package lists (+ pacman hook that keeps them current)"
+"$DOT/scripts/pkglist-hook.sh"
+sudo /usr/local/bin/dotfiles-pkglist
 
 say "Done. Log out (SUPER+Escape -> Logout, or: uwsm stop) and log back in."

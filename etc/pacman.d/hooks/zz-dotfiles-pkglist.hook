@@ -1,0 +1,13 @@
+# Keep ~/.dotfiles/packages/{pacman,aur}.txt in sync after every pacman transaction.
+# Installed by scripts/pkglist-hook.sh. Only rewrites the files; committing stays manual.
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Operation = Remove
+Type = Package
+Target = *
+
+[Action]
+Description = Recording package lists in dotfiles...
+When = PostTransaction
+Exec = /usr/local/bin/dotfiles-pkglist
