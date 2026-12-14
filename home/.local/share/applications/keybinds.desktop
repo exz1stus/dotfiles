@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Name=Keybindings
+GenericName=Keyboard shortcuts
+Comment=See, rebind and create Hyprland actions and their keys
+Keywords=keys;keybinds;shortcuts;hotkeys;cheatsheet;hyprland;rebind;actions;
+Icon=preferences-desktop-keyboard-shortcuts
+Exec=sh -c "\\$HOME/.local/bin/keybinds"
+Terminal=false
+Categories=Utility;
+Actions=palette;
+
+[Desktop Action palette]
+Name=Run an action
+Exec=sh -c "\\$HOME/.local/bin/keybinds rofi"

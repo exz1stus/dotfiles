@@ -26,36 +26,30 @@ New app config:  `mv ~/.config/foo ~/.dotfiles/home/.config/ && cd ~/.dotfiles &
 | Screenshots      | hyprshot                          | → `~/Pictures/Screenshots`     |
 | Polkit           | hyprpolkitagent (user service)    | —                              |
 
-## Keybinds (SUPER = Windows key)
-| Keys | Action |
+## Keybinds and actions (SUPER = Windows key)
+Everything a key can do is an **action**, defined once with an id, a description and its default keys:
+
+| File | What lives there |
 |---|---|
-| SUPER + Return | terminal (kitty) |
-| SUPER + Space | app launcher |
-| SUPER + R / Tab | run command / window switcher |
-| SUPER + E / B | files (dolphin) / browser |
-| SUPER + V | clipboard history |
-| SUPER + W | Wi-Fi / network menu |
-| SUPER + N | notification center (volume, brightness, quick buttons) |
-| SUPER + Escape | power menu (lock, logout, suspend, reboot, shutdown) |
-| SUPER + L | lock screen |
-| SUPER + Q | close window |
-| SUPER + F / M | fullscreen / maximize |
-| SUPER + T / C / P | toggle floating / center / pseudotile |
-| SUPER + J | toggle split direction |
-| SUPER + arrows (or H, K) | move focus |
-| SUPER + SHIFT + arrows | move window |
-| SUPER + CTRL + arrows | resize window |
-| SUPER + drag left / right mouse | move / resize window |
-| SUPER + 1..0 | go to workspace |
-| SUPER + SHIFT + 1..0 | move window to workspace (ALT = silently) |
-| SUPER + S / SHIFT + S | scratchpad / send to scratchpad |
-| Print / SHIFT+Print / SUPER+Print | screenshot region / screen / window |
-| SUPER + SHIFT + C | color picker |
-| SUPER + SHIFT + W | random wallpaper from ~/Pictures/Wallpapers |
-| SUPER + SHIFT + B | restart waybar |
-| SUPER + ALT + B | next waybar style (flat → islands → minimal → pills → vertical) |
-| SUPER + SHIFT + R | reload Hyprland config |
-| CTRL + SHIFT + Escape | btop |
+| `hypr/actions/*.lua` | action definitions (built-ins in `core.lua`). New tools add their own file here instead of calling `hl.bind` |
+| `hypr/keymap.json` | your changes: rebinds (`"keys"`) and your own command actions (`"actions"`); written by `keybinds`, fine to edit by hand |
+| `hypr/conf/actions.lua` | the API (`Actions.define`, `Actions.group`, `Actions.run`): loads the above, binds everything, flags conflicts |
+
+| How | What |
+|---|---|
+| SUPER + / (again to close), or "Keybindings" in the launcher | keyboard + list: click a key to see or change what it does, "＋ New action" for a shell command, Keys/Run/Edit on every row |
+| SUPER + SHIFT + / | rofi palette: run any action by name |
+| `keybinds list` / `run ID` / `bind ID "SUPER + Y"` / `reset ID` | the same from a terminal |
+| `keybinds add "Say hi" "notify-send hi" --key "SUPER + U"` / `remove ID` | add or delete your own command |
+
+A new action in a tool's own file, `hypr/actions/mytool.lua`:
+```lua
+local def = Actions.group("My tool")
+def{ "mytool.toggle", "Toggle my tool", "SUPER + U", cmd = "mytool --toggle" }
+def{ "mytool.panel",  "Open its panel", nil,         cmd = "mytool-gui", app = true }   -- no key; still in rofi
+```
+Tools can read every action, its keys and any conflicts from `$XDG_RUNTIME_DIR/hypr-actions.json`
+(rewritten on every config reload) and run one with `hyprctl eval 'Actions.run("mytool.toggle")'`.
 
 Waybar: click volume → mixer, right-click → mute, scroll → volume. Click network → Wi-Fi menu,
 right-click → connection editor. Click bluetooth → manager, right-click → power on/off.

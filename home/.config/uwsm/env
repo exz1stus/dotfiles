@@ -1,4 +1,6 @@
 # Session environment (read by uwsm at login; log out/in after editing)
+# Own scripts (~/.local/bin) for rofi, keybinds and every app started by the session
+export PATH="$HOME/.local/bin:$PATH"
 export BROWSER=firefox
 export TERMINAL=kitty
 export QT_QPA_PLATFORM="wayland;xcb"

@@ -1,0 +1,21 @@
+{
+  "keys": {
+    "win.resize.wider": [],
+    "media.next": [
+      "XF86AudioNext",
+      "SUPER + XF86AudioRaiseVolume"
+    ],
+    "media.prev": [
+      "XF86AudioPrev",
+      "SUPER + XF86AudioLowerVolume"
+    ],
+    "win.center": [
+      "SUPER + CTRL + C"
+    ],
+    "app.terminal": [
+      "SUPER + Return",
+      "SUPER + C"
+    ]
+  },
+  "actions": []
+}

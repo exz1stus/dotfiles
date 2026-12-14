@@ -1,0 +1,778 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Keybindings</title>
+<style>
+  /* Catppuccin Mocha, same palette as hypr/conf/theme.lua */
+  :root {
+    --crust: #11111b; --mantle: #181825; --base: #1e1e2e; --surface0: #313244; --surface1: #45475a;
+    --surface2: #585b70; --overlay0: #6c7086; --overlay1: #7f849c; --subtext: #a6adc8; --text: #cdd6f4;
+    --blue: #89b4fa; --mauve: #cba6f7; --red: #f38ba8; --green: #a6e3a1; --peach: #fab387;
+    --yellow: #f9e2af; --teal: #94e2d5; --pink: #f5c2e7; --lavender: #b4befe; --flamingo: #f2cdcd;
+    --u: 58px; --gap: 5px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { background: var(--base); color: var(--text); font: 14px/1.4 Inter, "Noto Sans", sans-serif; }
+  kbd, code, .mono { font-family: "JetBrainsMono Nerd Font", "JetBrains Mono", monospace; }
+  button { font: inherit; cursor: pointer; }
+
+  header {
+    position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 14px;
+    padding: 12px 22px; background: var(--mantle); border-bottom: 1px solid var(--surface0);
+  }
+  header h1 { font-size: 16px; font-weight: 600; margin: 0 8px 0 0; }
+  .mods { display: flex; gap: 6px; }
+  .btn {
+    font-size: 13px; color: var(--subtext); background: var(--surface0);
+    border: 1px solid transparent; border-radius: 8px; padding: 6px 12px;
+  }
+  .btn:hover { color: var(--text); background: var(--surface1); }
+  .btn.on { background: var(--mauve); color: var(--crust); font-weight: 600; }
+  .btn.held { outline: 2px solid var(--lavender); outline-offset: 1px; }
+  .btn.primary { background: var(--mauve); color: var(--crust); font-weight: 600; }
+  .btn.primary:hover { background: var(--lavender); }
+  .btn.danger { color: var(--red); }
+  .btn.small { font-size: 12px; padding: 3px 9px; border-radius: 6px; }
+  #search {
+    margin-left: auto; width: 300px; font: inherit; color: var(--text);
+    background: var(--base); border: 1px solid var(--surface1); border-radius: 8px; padding: 7px 12px;
+  }
+  #search:focus, .field input:focus { outline: none; border-color: var(--mauve); }
+  .count { color: var(--overlay1); font-size: 12px; min-width: 64px; text-align: right; }
+
+  .banner { margin: 12px 22px 0; padding: 9px 14px; border-radius: 8px; font-size: 13px; }
+  .banner.err { background: rgba(243,139,168,.12); color: var(--red); border: 1px solid rgba(243,139,168,.35); }
+  .banner.warn { background: rgba(250,179,135,.1); color: var(--peach); border: 1px solid rgba(250,179,135,.3); }
+  .banner.capture {
+    position: sticky; top: 62px; z-index: 4; background: var(--mauve); color: var(--crust);
+    font-weight: 600; display: flex; align-items: center; gap: 14px;
+  }
+  .banner.capture .soft { font-weight: 400; opacity: .75; font-size: 12px; }
+  .banner.capture .btn { margin-left: auto; background: var(--crust); color: var(--text); }
+
+  /* ---------- keyboard ---------- */
+  .board-wrap { padding: 16px 22px 6px; display: flex; gap: 22px; justify-content: center; align-items: flex-start; }
+  .board { display: flex; gap: calc(var(--u) * .35); }
+  .block { display: flex; flex-direction: column; gap: var(--gap); }
+  .row { display: flex; gap: var(--gap); height: var(--u); }
+  .row.fn { margin-bottom: calc(var(--u) * .25); }
+  .sp { flex: none; }
+  .key {
+    position: relative; flex: none; height: var(--u); border-radius: 7px;
+    background: var(--mantle); border: 1px solid var(--surface0); box-shadow: inset 0 -3px 0 rgba(0,0,0,.25);
+    padding: 4px 6px; overflow: hidden; cursor: pointer;
+    display: flex; flex-direction: column; justify-content: space-between;
+  }
+  .key:hover { border-color: var(--surface2); }
+  .key .cap { font-size: 11px; color: var(--overlay1); white-space: nowrap; }
+  .key .act {
+    font-size: 10px; line-height: 1.15; color: var(--crust); font-weight: 600;
+    hyphens: auto; overflow-wrap: anywhere;
+    display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  .key.bound { background: var(--c); border-color: var(--c); }
+  .key.bound .cap { color: var(--crust); opacity: .75; font-weight: 600; }
+  .key.other::after {
+    content: ""; position: absolute; top: 6px; right: 6px; width: 5px; height: 5px; border-radius: 50%; background: var(--surface2);
+  }
+  .key.bound.other::after { background: rgba(17,17,27,.45); }
+  .key.mod.on { background: var(--surface1); border-color: var(--mauve); }
+  .key.mod.on .cap { color: var(--mauve); font-weight: 600; }
+  .key.match { outline: 2px solid var(--yellow); outline-offset: 1px; }
+  .key.dim { opacity: .35; }
+  .key.pick { outline: 2px solid var(--text); outline-offset: 1px; }
+  .key.conflict { box-shadow: inset 0 0 0 2px var(--red); }
+  .key.conflict .act::before { content: "⚠ "; }
+  body.capturing .key:not(.mod):hover, body.capturing .chip:hover { outline: 2px dashed var(--mauve); outline-offset: 1px; }
+
+  .side { display: flex; flex-direction: column; gap: 5px; width: 230px; }
+  .side h3 { margin: 0 0 2px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .8px; color: var(--overlay1); }
+  .chip {
+    display: flex; justify-content: space-between; gap: 8px; align-items: center; cursor: pointer;
+    background: var(--mantle); border: 1px solid var(--surface0); border-radius: 7px; padding: 3px 9px; font-size: 11.5px;
+  }
+  .chip .k { color: var(--overlay1); }
+  .chip.bound { background: var(--c); border-color: var(--c); color: var(--crust); font-weight: 600; }
+  .chip.bound .k { color: var(--crust); opacity: .7; }
+  .chip.dim { opacity: .35; }
+  .chip.pick { outline: 2px solid var(--text); outline-offset: 1px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 12px; font-size: 12px; color: var(--subtext); margin-top: 6px; }
+  .legend span { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
+  .legend span::before { content: ""; width: 9px; height: 9px; border-radius: 3px; background: var(--c); }
+  .legend span.off { opacity: .35; }
+
+  .status { min-height: 26px; padding: 2px 22px; font-size: 13px; color: var(--subtext); text-align: center; }
+  .status b { color: var(--text); font-weight: 600; }
+  .status .soft { opacity: .6; }
+
+  /* ---------- list ---------- */
+  .list { padding: 6px 22px 40px; border-top: 1px solid var(--surface0); display: flex; gap: 36px; align-items: flex-start; }
+  .list .col { flex: 1; min-width: 0; }
+  .group { margin: 14px 0 4px; }
+  .group h2 {
+    font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .8px;
+    color: var(--c); margin: 0 0 6px; display: flex; align-items: center; gap: 7px;
+  }
+  .group h2::before { content: ""; width: 9px; height: 9px; border-radius: 3px; background: var(--c); }
+  .item {
+    display: grid; grid-template-columns: 200px 1fr auto; gap: 12px; align-items: center;
+    padding: 4px 8px; border-radius: 6px; min-height: 34px;
+  }
+  .item:hover { background: var(--surface0); }
+  .combo { display: flex; flex-direction: column; gap: 3px; }
+  .one { display: flex; flex-wrap: wrap; gap: 3px; }
+  kbd {
+    font-size: 11px; color: var(--text); background: var(--surface0); border: 1px solid var(--surface1);
+    border-bottom-width: 2px; border-radius: 5px; padding: 1px 6px;
+  }
+  .item:hover kbd { background: var(--surface1); }
+  .unbound { color: var(--overlay0); font-size: 12px; font-style: italic; }
+  .item .desc { font-size: 13px; }
+  .item .meta { color: var(--overlay0); font-size: 11px; margin-left: 6px; }
+  .badge { font-size: 10px; font-weight: 600; border-radius: 4px; padding: 0 5px; margin-left: 6px; vertical-align: 1px; }
+  .badge.changed { background: rgba(203,166,247,.18); color: var(--mauve); }
+  .badge.mine { background: rgba(148,226,213,.15); color: var(--teal); }
+  .badge.conf { background: rgba(243,139,168,.15); color: var(--red); }
+  .item .tools { display: flex; gap: 4px; opacity: 0; transition: opacity .1s; }
+  .item:hover .tools, .item:focus-within .tools { opacity: 1; }
+  .item.readonly .desc { color: var(--subtext); }
+  .empty { color: var(--overlay1); padding: 30px; text-align: center; flex: 1; }
+
+  /* ---------- dialogs ---------- */
+  dialog {
+    background: var(--mantle); color: var(--text); border: 1px solid var(--surface1); border-radius: 14px;
+    padding: 0; width: 540px; max-width: 92vw; box-shadow: 0 20px 60px rgba(0,0,0,.5);
+  }
+  dialog::backdrop { background: rgba(17,17,27,.55); }
+  .dlg-head { padding: 16px 20px 6px; display: flex; align-items: baseline; gap: 10px; }
+  .dlg-head h2 { margin: 0; font-size: 16px; font-weight: 600; }
+  .dlg-head .sub { color: var(--overlay1); font-size: 12px; }
+  .dlg-body { padding: 8px 20px 4px; display: flex; flex-direction: column; gap: 12px; }
+  .dlg-foot { padding: 14px 20px 16px; display: flex; gap: 8px; justify-content: flex-end; }
+  .dlg-foot .left { margin-right: auto; }
+  .dlg-foot .left + .left { margin-right: 0; }
+  .field { display: flex; flex-direction: column; gap: 5px; font-size: 12px; color: var(--subtext); }
+  .field input[type=text] {
+    font: inherit; font-size: 14px; color: var(--text); background: var(--base);
+    border: 1px solid var(--surface1); border-radius: 8px; padding: 8px 11px;
+  }
+  .field input.mono { font-size: 13px; font-family: "JetBrainsMono Nerd Font", monospace; }
+  .checks { display: flex; gap: 18px; font-size: 13px; color: var(--text); }
+  .checks label { display: flex; gap: 7px; align-items: center; cursor: pointer; }
+  .checks input { accent-color: var(--mauve); }
+  .hint { font-size: 12px; color: var(--overlay1); }
+  .keylist { display: flex; flex-direction: column; gap: 6px; }
+  .keyrow { display: flex; align-items: center; gap: 8px; background: var(--base); border-radius: 8px; padding: 6px 10px; min-height: 36px; }
+  .keyrow .who { color: var(--text); font-size: 13px; }
+  .keyrow .btn { margin-left: auto; }
+  .picker { max-height: 260px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; margin-top: 4px; }
+  .picker div { padding: 6px 10px; border-radius: 6px; cursor: pointer; display: flex; gap: 8px; align-items: baseline; color: var(--text); font-size: 13px; }
+  .picker div:hover { background: var(--surface0); }
+  .picker .g { color: var(--overlay1); font-size: 11px; margin-left: auto; white-space: nowrap; }
+
+  .toast {
+    position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%); z-index: 20;
+    background: var(--surface0); color: var(--text); border: 1px solid var(--surface1);
+    padding: 9px 16px; border-radius: 10px; font-size: 13px; box-shadow: 0 8px 30px rgba(0,0,0,.4);
+    transition: opacity .25s; max-width: 80vw;
+  }
+  .toast.err { border-color: var(--red); color: var(--red); }
+  .toast.hide { opacity: 0; pointer-events: none; }
+  ::-webkit-scrollbar { width: 10px; } ::-webkit-scrollbar-thumb { background: var(--surface1); border-radius: 5px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Keybindings</h1>
+  <div class="mods" id="mods"></div>
+  <input id="search" type="search" placeholder="Search actions or keys…  ( / )" autocomplete="off">
+  <button class="btn primary" id="new">＋ New action</button>
+  <span class="count" id="count"></span>
+</header>
+<div id="banners"></div>
+<main>
+  <div class="board-wrap">
+    <div class="board" id="board"></div>
+    <div class="side" id="side"></div>
+  </div>
+  <div class="status" id="status"></div>
+  <div class="list" id="list"></div>
+</main>
+<dialog id="dlg"></dialog>
+<div class="toast hide" id="toast"></div>
+
+<script>
+"use strict";
+// Served by ~/.local/bin/keybinds, which fills in the token and answers /api/*.
+const TOKEN = "__TOKEN__";
+const $ = id => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+// ---------------------------------------------------------------- server
+async function api(path, body) {
+  const r = await fetch(path, body === undefined
+    ? { headers: { "X-Token": TOKEN } }
+    : { method: "POST", headers: { "X-Token": TOKEN, "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const data = await r.json().catch(() => ({ error: `server answered ${r.status}` }));
+  if (!r.ok) throw new Error(data.error || r.statusText);
+  return data;
+}
+let toastTimer;
+function toast(msg, err) {
+  const t = $("toast");
+  t.textContent = msg; t.className = "toast" + (err ? " err" : "");
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.add("hide"), err ? 6000 : 2600);
+}
+// POST, reload the data from the answer, show what happened
+async function act(path, body, okMsg) {
+  try {
+    const st = await api(path, body);
+    if (st.registry) load(st);
+    if (okMsg) toast(typeof okMsg === "function" ? okMsg(st) : okMsg);
+    return st;
+  } catch (e) { toast(e.message, true); throw e; }
+}
+
+// ---------------------------------------------------------------- keys
+const MODS = [
+  { id: "super", label: "Super", bit: 64, name: "SUPER" },
+  { id: "ctrl",  label: "Ctrl",  bit: 4,  name: "CTRL" },
+  { id: "alt",   label: "Alt",   bit: 8,  name: "ALT" },
+  { id: "shift", label: "Shift", bit: 1,  name: "SHIFT" },
+];
+const MOD_BY_NAME = { SUPER: "super", WIN: "super", LOGO: "super", MOD4: "super", CTRL: "ctrl", CONTROL: "ctrl", ALT: "alt", MOD1: "alt", SHIFT: "shift" };
+const GROUP_COLORS = {
+  Apps: "var(--blue)", System: "var(--mauve)", Session: "var(--red)", Windows: "var(--green)",
+  Workspaces: "var(--peach)", Screenshots: "var(--yellow)", Media: "var(--teal)", Custom: "var(--pink)",
+};
+const OTHER_COLORS = ["var(--lavender)", "var(--flamingo)", "var(--overlay1)"];
+const ALIAS = {
+  enter: "return", esc: "escape", pageup: "prior", page_up: "prior", pagedown: "next", page_down: "next",
+  del: "delete", ins: "insert", caps: "caps_lock", capslock: "caps_lock", "`": "grave", "/": "slash",
+  "-": "minus", "=": "equal", ",": "comma", ".": "period", ";": "semicolon", "'": "apostrophe",
+  "[": "bracketleft", "]": "bracketright", "\\": "backslash", sysrq: "print",
+};
+const PRETTY = {
+  return: "Enter", escape: "Esc", space: "Space", tab: "Tab", slash: "/", left: "←", right: "→", up: "↑", down: "↓",
+  print: "Print", prior: "PgUp", next: "PgDn", delete: "Del", insert: "Ins", home: "Home", end: "End",
+  backspace: "Backspace", grave: "`", minus: "-", equal: "=", comma: ",", period: ".", semicolon: ";",
+  apostrophe: "'", bracketleft: "[", bracketright: "]", backslash: "\\", menu: "Menu", caps_lock: "Caps",
+  "mouse:272": "Left drag", "mouse:273": "Right drag", "mouse:274": "Middle click",
+  mouse_down: "Scroll down", mouse_up: "Scroll up", mouse_left: "Scroll left", mouse_right: "Scroll right",
+};
+// keyboard id -> key name written into keymap.json
+const BIND_NAME = {
+  return: "Return", escape: "Escape", space: "Space", tab: "Tab", backspace: "BackSpace", print: "Print",
+  prior: "Prior", next: "Next", delete: "Delete", insert: "Insert", home: "Home", end: "End", menu: "Menu",
+  caps_lock: "Caps_Lock", scroll_lock: "Scroll_Lock", pause: "Pause",
+};
+const keyId = k => { const l = String(k).toLowerCase(); return ALIAS[l] || l; };
+const prettyKey = k => {
+  const id = keyId(k);
+  if (PRETTY[id]) return PRETTY[id];
+  if (/^xf86/i.test(k)) return k.replace(/^XF86/i, "").replace(/([a-z])([A-Z])/g, "$1 $2");
+  if (/^f\d+$/.test(id)) return id.toUpperCase();
+  return id.length === 1 ? id.toUpperCase() : k;
+};
+function parseCombo(combo) {
+  const mods = new Set(); let key = "";
+  combo.split("+").map(s => s.trim()).filter(Boolean).forEach(p => {
+    const m = MOD_BY_NAME[p.toUpperCase()]; if (m) mods.add(m); else key = p;
+  });
+  return { mods, mask: MODS.filter(m => mods.has(m.id)).reduce((a, m) => a | m.bit, 0), key, id: keyId(key) };
+}
+// raw = the key exactly as a bind spells it (media keys, mouse); otherwise derived from the keyboard id
+function makeCombo(mods, id, raw) {
+  const key = raw || BIND_NAME[id] || (/^[a-z]$/.test(id) || /^f\d+$/.test(id) ? id.toUpperCase() : id);
+  return [...MODS.filter(m => mods.has(m.id)).map(m => m.name), key].join(" + ");
+}
+const comboParts = combo => { const p = parseCombo(combo); return [...MODS.filter(m => p.mods.has(m.id)).map(m => m.label), prettyKey(p.key)]; };
+const comboText = combo => comboParts(combo).join(" + ");
+const sameSlot = (a, b) => { const x = parseCombo(a), y = parseCombo(b); return x.mask === y.mask && x.id === y.id; };
+const kbds = combo => { const s = el("span", "one"); comboParts(combo).forEach(k => s.append(el("kbd", null, k))); return s; };
+const onKey = d => d.replace(/^Go to /, "").replace(/^\w/, c => c.toUpperCase()).replace(/\s*\([^)]*\)$/, "");
+
+// ---------------------------------------------------------------- data
+let REG = { actions: [], errors: [], conflicts: [] }, UNMANAGED = [], KEYMAP = "";
+let actions = [], binds = [], groups = [], byId = {};
+const colorOf = {};
+let extraColor = 0;
+const color = g => colorOf[g] || (colorOf[g] = GROUP_COLORS[g] || OTHER_COLORS[extraColor++ % OTHER_COLORS.length]);
+
+function load(st) {
+  REG = st.registry; UNMANAGED = st.unmanaged || []; KEYMAP = st.keymap || KEYMAP;
+  actions = [...REG.actions,
+             ...UNMANAGED.map(u => ({ id: null, group: "Unmanaged", desc: u.desc, keys: [u.combo], readonly: true }))];
+  byId = Object.fromEntries(REG.actions.map(a => [a.id, a]));
+  binds = [];
+  actions.forEach(a => a.keys.forEach(combo => binds.push({ a, combo, ...parseCombo(combo) })));
+  const slots = {};
+  binds.forEach(b => (slots[b.mask + ":" + b.id] = slots[b.mask + ":" + b.id] || []).push(b));
+  binds.forEach(b => b.conflict = slots[b.mask + ":" + b.id].length > 1);
+  const order = Object.keys(GROUP_COLORS);
+  groups = [...new Set(actions.map(a => a.group))]
+    .sort((x, y) => (order.indexOf(x) + 1 || (x === "Unmanaged" ? 100 : 99)) - (order.indexOf(y) + 1 || (y === "Unmanaged" ? 100 : 99)));
+  groups.forEach(color);
+  buildSide(); renderBanners(); render();
+}
+
+// ---------------------------------------------------------------- keyboard (ANSI, tenkeyless)
+const MAIN = [
+  [["escape","Esc"],[null,"",1],["f1"],["f2"],["f3"],["f4"],[null,"",.5],["f5"],["f6"],["f7"],["f8"],[null,"",.5],["f9"],["f10"],["f11"],["f12"]],
+  [["grave","`"],["1"],["2"],["3"],["4"],["5"],["6"],["7"],["8"],["9"],["0"],["minus","-"],["equal","="],["backspace","Backspace",2]],
+  [["tab","Tab",1.5],["q"],["w"],["e"],["r"],["t"],["y"],["u"],["i"],["o"],["p"],["bracketleft","["],["bracketright","]"],["backslash","\\",1.5]],
+  [["caps_lock","Caps",1.75],["a"],["s"],["d"],["f"],["g"],["h"],["j"],["k"],["l"],["semicolon",";"],["apostrophe","'"],["return","Enter",2.25]],
+  [["shift_l","Shift",2.25,"shift"],["z"],["x"],["c"],["v"],["b"],["n"],["m"],["comma",","],["period","."],["slash","/"],["shift_r","Shift",2.75,"shift"]],
+  [["control_l","Ctrl",1.25,"ctrl"],["super_l","Super",1.25,"super"],["alt_l","Alt",1.25,"alt"],["space","Space",6.25],
+   ["alt_r","Alt",1.25,"alt"],["super_r","Super",1.25,"super"],["menu","Menu",1.25],["control_r","Ctrl",1.25,"ctrl"]],
+];
+const NAV = [
+  [["print","Print"],["scroll_lock","ScrLk"],["pause","Pause"]],
+  [["insert","Ins"],["home","Home"],["prior","PgUp"]],
+  [["delete","Del"],["end","End"],["next","PgDn"]],
+  [],
+  [[null,"",1],["up","↑"],[null,"",1]],
+  [["left","←"],["down","↓"],["right","→"]],
+];
+const ON_BOARD = new Set([...MAIN, ...NAV].flat().map(k => k[0]).filter(Boolean));
+const keyEls = {}, chipEls = {};
+
+function buildBlock(rows) {
+  const block = el("div", "block");
+  rows.forEach((row, r) => {
+    const rowEl = el("div", "row" + (r === 0 ? " fn" : ""));
+    row.forEach(([id, label, w = 1, mod]) => {
+      const width = `calc(var(--u) * ${w} + var(--gap) * ${w - 1})`;
+      if (!id) { const s = el("div", "sp"); s.style.width = width; rowEl.append(s); return; }
+      const k = el("div", "key");
+      k.style.width = width;
+      k.append(el("span", "cap", label || prettyKey(id)), el("span", "act"));
+      if (mod) { k.classList.add("mod"); k.dataset.mod = mod; k.onclick = () => toggleMod(mod); }
+      else k.onclick = () => clickKey(id);
+      k.onmouseenter = () => hoverKey(id, mod);
+      k.onmouseleave = () => hoverKey(null);
+      (keyEls[id] = keyEls[id] || []).push(k);
+      rowEl.append(k);
+    });
+    block.append(rowEl);
+  });
+  return block;
+}
+$("board").append(buildBlock(MAIN), buildBlock(NAV));
+
+const hidden = new Set();
+function buildSide() {
+  const side = $("side");
+  side.replaceChildren();
+  for (const k in chipEls) delete chipEls[k];
+  const offBoard = [...new Map(binds.filter(b => !ON_BOARD.has(b.id)).map(b => [b.id, b.key])).entries()];
+  if (offBoard.length) {
+    side.append(el("h3", null, "Media keys and mouse"));
+    offBoard.forEach(([id, raw]) => {
+      const c = el("div", "chip");
+      c.append(el("span", "k", prettyKey(raw)), el("span", "a"));
+      c.onmouseenter = () => hoverKey(id, null, raw);
+      c.onmouseleave = () => hoverKey(null);
+      c.onclick = () => clickKey(id, raw);
+      chipEls[id] = c;
+      side.append(c);
+    });
+  }
+  const legend = el("div", "legend");
+  groups.forEach(g => {
+    const s = el("span", hidden.has(g) ? "off" : null, g);
+    s.style.setProperty("--c", color(g));
+    s.onclick = () => { hidden.has(g) ? hidden.delete(g) : hidden.add(g); s.classList.toggle("off"); render(); };
+    legend.append(s);
+  });
+  side.append(el("h3", null, "Groups"), legend);
+  fit();
+}
+
+function renderBanners() {
+  const box = $("banners");
+  box.replaceChildren();
+  (REG.errors || []).forEach(e => box.append(el("div", "banner err", "⚠ " + e)));
+  if (REG.conflicts && REG.conflicts.length) {
+    box.append(el("div", "banner warn", "⚠ Keys that run more than one action: " + REG.conflicts.map(c =>
+      `${comboText(c.combo)} (${c.ids.map(i => byId[i] ? byId[i].desc : i).join(" / ")})`).join(", ") +
+      ". Click the key to choose which one keeps it."));
+  }
+  if (state.capture) {
+    const c = el("div", "banner capture");
+    const cancel = el("button", "btn small", "Cancel (Esc)");
+    cancel.onclick = () => endCapture(null);
+    c.append(el("span", null, "Press the new key combination, or pick modifiers above and click a key."),
+             el("span", "soft", "Combos Hyprland already uses never reach this window: click those instead."), cancel);
+    box.append(c);
+  }
+}
+
+// ---------------------------------------------------------------- state + render
+const state = { on: new Set(["super"]), held: new Set(), q: "", capture: null };
+const activeMods = () => state.held.size ? state.held : state.on;
+const activeMask = () => MODS.filter(m => activeMods().has(m.id)).reduce((a, m) => a | m.bit, 0);
+
+MODS.forEach(m => {
+  const btn = el("button", "btn", m.label);
+  btn.dataset.mod = m.id;
+  btn.onclick = () => toggleMod(m.id);
+  $("mods").append(btn);
+});
+function toggleMod(id) { state.on.has(id) ? state.on.delete(id) : state.on.add(id); renderBoard(); }
+
+const matchAction = a => {
+  if (hidden.has(a.group)) return false;
+  if (!state.q) return true;
+  const hay = [a.group, a.desc, a.id || "", a.cmdline || "", ...a.keys.flatMap(comboParts), ...a.keys].join(" ").toLowerCase();
+  return state.q.split(/\s+/).every(w => hay.includes(w));
+};
+
+function render() { renderBoard(); renderList(); }
+
+function renderBoard() {
+  const mods = activeMods(), mask = activeMask();
+  $("mods").querySelectorAll("button").forEach(b => {
+    b.classList.toggle("on", mods.has(b.dataset.mod));
+    b.classList.toggle("held", state.held.has(b.dataset.mod));
+  });
+  const matchIds = new Set(binds.filter(b => matchAction(b.a)).map(b => b.id));
+  const paint = (node, id, isMod) => {
+    const actEl = node.querySelector(".act, .a");
+    node.classList.remove("bound", "other", "match", "dim", "pick", "conflict");
+    node.style.removeProperty("--c");
+    if (actEl) actEl.textContent = "";
+    if (isMod) { node.classList.toggle("on", mods.has(node.dataset.mod)); return; }
+    const all = binds.filter(b => b.id === id && !hidden.has(b.a.group));
+    const here = all.filter(b => b.mask === mask);
+    if (here.length) {
+      node.classList.add("bound");
+      node.style.setProperty("--c", color(here[0].a.group));
+      actEl.textContent = here.map(b => onKey(b.a.desc)).join(" / ");
+      if (here.length > 1) node.classList.add("conflict");
+    }
+    if (all.length > here.length) node.classList.add("other");
+    if (state.q) node.classList.add(matchIds.has(id) ? "match" : "dim");
+  };
+  for (const [id, nodes] of Object.entries(keyEls)) nodes.forEach(n => paint(n, id, n.classList.contains("mod")));
+  for (const [id, node] of Object.entries(chipEls)) paint(node, id, false);
+}
+
+function renderList() {
+  const rows = actions.filter(matchAction);
+  const list = $("list");
+  list.replaceChildren();
+  const ncol = Math.max(1, Math.min(3, Math.floor((innerWidth - 44) / 560)));
+  const cols = Array.from({ length: ncol }, () => ({ el: el("div", "col"), n: 0 }));
+  groups.forEach(g => {
+    const items = rows.filter(a => a.group === g);
+    if (!items.length) return;
+    const sec = el("section", "group");
+    sec.style.setProperty("--c", color(g));
+    sec.append(el("h2", null, g));
+    items.forEach(a => sec.append(itemRow(a)));
+    const col = cols.reduce((x, c) => (c.n < x.n ? c : x));
+    col.el.append(sec); col.n += items.length + 2;
+  });
+  if (rows.length) cols.forEach(c => list.append(c.el));
+  else list.append(el("div", "empty", "Nothing matches."));
+  $("count").textContent = `${rows.length} / ${actions.length}`;
+}
+
+function itemRow(a) {
+  const row = el("div", "item" + (a.readonly ? " readonly" : ""));
+  const c = el("div", "combo");
+  if (a.keys.length) a.keys.forEach(k => c.append(kbds(k)));
+  else c.append(el("span", "unbound", "not bound"));
+  const d = el("div", "desc", a.desc);
+  if (a.custom) d.append(el("span", "badge mine", "yours"));
+  if (a.rebound) d.append(el("span", "badge changed", "changed"));
+  if (binds.some(b => b.a === a && b.conflict)) d.append(el("span", "badge conf", "conflict"));
+  const flags = a.readonly ? ["bound with hl.bind outside the action registry"] :
+    [a.opts && a.opts.repeating && "repeats", a.opts && a.opts.locked && "works when locked"].filter(Boolean);
+  if (flags.length) d.append(el("span", "meta", flags.join(" · ")));
+  if (!a.readonly) d.title = `${a.id}  ·  ${a.source}${a.cmdline ? "\n" + a.cmdline : ""}`;
+  const tools = el("div", "tools");
+  if (!a.readonly) {
+    const b = (label, fn) => { const x = el("button", "btn small", label); x.onclick = e => { e.stopPropagation(); fn(); }; tools.append(x); };
+    b("Run", () => runAction(a));
+    b("Keys", () => openKeys(a.id));
+    if (a.custom) b("Edit", () => openForm(a));
+  }
+  row.append(c, d, tools);
+  row.onmouseenter = () => {
+    if (state.held.size || !a.keys.length || state.capture) return;
+    const p = parseCombo(a.keys[0]);
+    state.on = new Set(p.mods); renderBoard(); hoverKey(p.id);
+    (keyEls[p.id] || [chipEls[p.id]]).forEach(n => n && n.classList.add("pick"));
+  };
+  row.onmouseleave = () => { if (!state.capture) { renderBoard(); hoverKey(null); } };
+  row.ondblclick = () => !a.readonly && openKeys(a.id);
+  return row;
+}
+
+function hoverKey(id, mod, raw) {
+  const s = $("status");
+  if (state.capture) {
+    s.innerHTML = id && !mod ? `Click to use <b>${esc(comboText(makeCombo(activeMods(), id, raw)))}</b>` : "";
+    return;
+  }
+  if (mod) { s.innerHTML = `Click to ${activeMods().has(mod) ? "release" : "hold"} <b>${MODS.find(m => m.id === mod).label}</b>`; return; }
+  if (!id) { s.textContent = ""; return; }
+  const mask = activeMask();
+  const here = binds.filter(b => b.id === id && b.mask === mask);
+  s.innerHTML = here.length
+    ? here.map(b => `<b>${esc(comboText(b.combo))}</b> — ${esc(b.a.desc)}`).join("  ·  ") + `  <span class="soft">click to change</span>`
+    : `<b>${esc(comboText(makeCombo(activeMods(), id, raw)))}</b> is free <span class="soft">click to give it an action</span>`;
+}
+
+// ---------------------------------------------------------------- operations
+async function runAction(a) {
+  try { await api("/api/run", { id: a.id }); toast(`Ran: ${a.desc}`); }
+  catch (e) { toast(e.message, true); }
+}
+// Ask before taking keys from other actions. Returns null if cancelled, else whether to steal.
+function askSteal(combos, forId) {
+  const taken = combos.map(k => [k, REG.actions.filter(x => x.id !== forId && x.keys.some(y => sameSlot(y, k)))]).filter(([, o]) => o.length);
+  if (!taken.length) return false;
+  const text = taken.map(([k, o]) => `${comboText(k)} is used by “${o.map(x => x.desc).join("”, “")}”`).join("\n");
+  return confirm(text + "\n\nMove it here?") ? true : null;
+}
+async function setKeys(a, keys, steal = false) {
+  return act("/api/bind", { id: a.id, keys, steal }, st => {
+    const n = st.registry.actions.find(x => x.id === a.id);
+    return `${a.desc}: ${n && n.keys.length ? n.keys.map(comboText).join(", ") : "not bound"}`;
+  });
+}
+
+// ---- dialogs
+const dlg = $("dlg");
+function dialog(title, sub, body, foot) {
+  dlg.replaceChildren();
+  const head = el("div", "dlg-head");
+  head.append(el("h2", null, title));
+  if (sub) head.append(el("span", "sub", sub));
+  const b = el("div", "dlg-body"); b.append(...body);
+  const f = el("div", "dlg-foot"); f.append(...foot);
+  dlg.append(head, b, f);
+  if (!dlg.open) dlg.showModal();
+}
+const button = (label, fn, cls) => { const b = el("button", "btn" + (cls ? " " + cls : ""), label); b.onclick = fn; return b; };
+
+// A key was clicked: show what runs on it, let you pick another action or make a new one
+function clickKey(id, raw) {
+  const combo = makeCombo(new Set(activeMods()), id, ON_BOARD.has(id) ? null : raw);
+  if (state.capture) return endCapture(combo);
+  openCombo(combo);
+}
+function openCombo(combo) {
+  const on = binds.filter(b => sameSlot(b.combo, combo));
+  const body = [];
+  if (on.length) {
+    const list = el("div", "keylist");
+    on.forEach(b => {
+      const r = el("div", "keyrow");
+      r.append(el("span", "who", b.a.desc), el("span", "hint", b.a.id || "unmanaged"));
+      if (b.a.id) r.append(button("Remove from this key", async () => {
+        await setKeys(b.a, b.a.keys.filter(k => !sameSlot(k, combo))).catch(() => {});
+        openCombo(combo);
+      }, "small danger"));
+      list.append(r);
+    });
+    body.push(el("div", "hint", on.length > 1 ? "This key runs more than one action; remove the ones that shouldn't be here:" : "Runs:"), list);
+  }
+  const field = el("div", "field");
+  field.append(el("span", null, on.length ? "Use it for a different action instead" : "Give it an action"));
+  const q = el("input"); q.type = "text"; q.placeholder = "Search actions…";
+  const picker = el("div", "picker");
+  const fill = () => {
+    picker.replaceChildren();
+    const words = q.value.toLowerCase().split(/\s+/).filter(Boolean);
+    REG.actions.filter(a => words.every(w => (a.desc + " " + a.group + " " + a.id).toLowerCase().includes(w))).slice(0, 80).forEach(a => {
+      const d = el("div");
+      d.append(el("span", null, a.desc), el("span", "g", a.group + (a.keys.length ? " · " + a.keys.map(comboText).join(", ") : "")));
+      d.onclick = async () => {
+        const others = on.some(b => b.a.id !== a.id);
+        await setKeys(a, [...a.keys.filter(k => !sameSlot(k, combo)), combo], others).catch(() => {});
+        dlg.close();
+      };
+      picker.append(d);
+    });
+  };
+  q.oninput = fill; fill();
+  field.append(q, picker);
+  body.push(field);
+  dialog(comboText(combo), on.length ? "" : "free", body, [
+    button("New command on this key…", () => openForm(null, { keys: [combo] }), "left"),
+    button("Close", () => dlg.close()),
+  ]);
+  setTimeout(() => q.focus(), 30);
+}
+
+// The keys of one action
+function openKeys(id) {
+  const a = byId[id];
+  if (!a) return dlg.close();
+  const list = el("div", "keylist");
+  if (!a.keys.length) list.append(el("div", "hint", "Not bound to any key. It can still be run from rofi (Super + Shift + /)."));
+  a.keys.forEach(k => {
+    const r = el("div", "keyrow");
+    r.append(kbds(k));
+    if (binds.some(b => b.a !== a && sameSlot(b.combo, k))) r.append(el("span", "badge conf", "also runs something else"));
+    r.append(button("Remove", async () => { await setKeys(a, a.keys.filter(x => x !== k)).catch(() => {}); openKeys(id); }, "small danger"));
+    list.append(r);
+  });
+  const info = el("div", "hint");
+  info.textContent = `${a.id} · from ${a.source}` + (a.cmdline ? ` · ${a.cmdline}` : "") +
+    (a.rebound ? ` · default keys: ${a.default_keys.map(comboText).join(", ") || "none"}` : "");
+  const foot = [];
+  foot.push(button("Run", () => runAction(a), "left"));
+  if (a.rebound && !a.custom) foot.push(button("Reset to default", async () => {
+    await act("/api/reset", { id }, `${a.desc}: back to default keys`).catch(() => {}); openKeys(id);
+  }, "left"));
+  foot.push(button("＋ Add key", async () => {
+    dlg.close();
+    const combo = await capture();
+    if (combo) {
+      const steal = askSteal([combo], id);
+      if (steal !== null) await setKeys(a, [...a.keys, combo], steal).catch(() => {});
+    }
+    openKeys(id);
+  }, "primary"));
+  foot.push(button("Done", () => dlg.close()));
+  dialog(a.desc, a.group, [list, info], foot);
+}
+
+// Create a command action, or edit one of yours. draft keeps unsaved input across key capture.
+function openForm(a, draft) {
+  const d = Object.assign({ desc: "", cmd: "", group: "Custom", term: false, app: false, keys: [] },
+                          a ? { desc: a.desc, cmd: a.cmd, group: a.group, term: a.term, app: a.app, keys: [...a.keys] } : {},
+                          draft || {});
+  const field = (label, input) => { const f = el("div", "field"); f.append(el("span", null, label), input); return f; };
+  const input = (value, placeholder, cls) => { const i = el("input", cls); i.type = "text"; i.value = value; i.placeholder = placeholder; return i; };
+  const desc = input(d.desc, "e.g. Open htop");
+  const cmd = input(d.cmd, "e.g. htop   ·   notify-send hi   ·   ~/scripts/thing.sh", "mono");
+  const group = input(d.group, "Custom");
+  group.setAttribute("list", "group-list");
+  const dl = el("datalist"); dl.id = "group-list";
+  groups.filter(g => g !== "Unmanaged").forEach(g => { const o = el("option"); o.value = g; dl.append(o); });
+  const check = (checked, text) => { const l = el("label"), c = el("input"); c.type = "checkbox"; c.checked = checked; l.append(c, el("span", null, text)); return [l, c]; };
+  const [termL, term] = check(d.term, "Run in terminal");
+  const [appL, app] = check(d.app, "GUI app (own scope via uwsm)");
+  const checks = el("div", "checks"); checks.append(termL, appL);
+  let keys = d.keys;
+  const keyBox = el("div", "keylist");
+  const drawKeys = () => {
+    keyBox.replaceChildren();
+    if (!keys.length) keyBox.append(el("div", "hint", "No key: it can still be run from rofi (Super + Shift + /)."));
+    keys.forEach(k => {
+      const r = el("div", "keyrow"); r.append(kbds(k));
+      r.append(button("Remove", () => { keys = keys.filter(x => x !== k); drawKeys(); }, "small danger"));
+      keyBox.append(r);
+    });
+  };
+  drawKeys();
+  const current = () => ({ desc: desc.value, cmd: cmd.value, group: group.value, term: term.checked, app: app.checked, keys });
+
+  const save = async () => {
+    if (!desc.value.trim() || !cmd.value.trim()) return toast("Give it a description and a command", true);
+    const steal = askSteal(keys, a && a.id);
+    if (steal === null) return;
+    try {
+      await act("/api/save", { id: a && a.id, ...current(), steal }, `Saved: ${desc.value.trim()}`);
+      dlg.close();
+    } catch (e) { /* toast already shown */ }
+  };
+  const foot = [];
+  if (a) foot.push(button("Delete", async () => {
+    if (!confirm(`Delete “${a.desc}”?`)) return;
+    await act("/api/remove", { id: a.id }, `Deleted: ${a.desc}`).catch(() => {}); dlg.close();
+  }, "danger left"));
+  foot.push(button("＋ Add key", async () => {
+    const keep = current();
+    dlg.close();
+    const combo = await capture();
+    openForm(a, { ...keep, keys: combo ? [...keep.keys, combo] : keep.keys });
+  }));
+  foot.push(button("Cancel", () => dlg.close()), button(a ? "Save" : "Create", save, "primary"));
+  dialog(a ? "Edit action" : "New action", a ? a.id : "runs a shell command",
+         [field("Description", desc), field("Command", cmd), field("Group", group), dl, checks,
+          field("Keys", keyBox), el("div", "hint", `Saved in ${KEYMAP}`)], foot);
+  setTimeout(() => (d.desc ? cmd : desc).focus(), 30);
+}
+
+// ---------------------------------------------------------------- key capture
+function capture() {
+  return new Promise(resolve => {
+    state.capture = resolve;
+    document.body.classList.add("capturing");
+    renderBanners(); window.scrollTo({ top: 0, behavior: "smooth" });
+  });
+}
+function endCapture(combo) {
+  const resolve = state.capture;
+  state.capture = null;
+  document.body.classList.remove("capturing");
+  state.held.clear();
+  renderBanners(); renderBoard(); hoverKey(null);
+  if (resolve) resolve(combo);
+}
+// KeyboardEvent.code -> keyboard id
+function codeToId(code) {
+  let m;
+  if ((m = code.match(/^Key([A-Z])$/))) return m[1].toLowerCase();
+  if ((m = code.match(/^Digit(\d)$/))) return m[1];
+  if ((m = code.match(/^F(\d+)$/))) return "f" + m[1];
+  return ({ ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down", Enter: "return", NumpadEnter: "return",
+            Space: "space", Tab: "tab", Escape: "escape", Backspace: "backspace", Slash: "slash", Minus: "minus",
+            Equal: "equal", BracketLeft: "bracketleft", BracketRight: "bracketright", Backslash: "backslash",
+            Semicolon: "semicolon", Quote: "apostrophe", Comma: "comma", Period: "period", Backquote: "grave",
+            Delete: "delete", Insert: "insert", Home: "home", End: "end", PageUp: "prior", PageDown: "next",
+            PrintScreen: "print", ContextMenu: "menu", Pause: "pause", ScrollLock: "scroll_lock", CapsLock: "caps_lock" })[code] || null;
+}
+
+// ---------------------------------------------------------------- input
+const search = $("search");
+search.oninput = () => { state.q = search.value.trim().toLowerCase(); render(); };
+$("new").onclick = () => openForm(null);
+const MOD_KEYS = { Shift: "shift", Control: "ctrl", Alt: "alt", Meta: "super", OS: "super", Super: "super" };
+addEventListener("keydown", e => {
+  if (state.capture) {
+    e.preventDefault();
+    if (MOD_KEYS[e.key]) { state.held.add(MOD_KEYS[e.key]); renderBoard(); return; }
+    if (e.key === "Escape" && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey) return endCapture(null);
+    const id = codeToId(e.code);
+    if (!id) return toast(`${e.code} can't be captured here; click it on the keyboard instead`, true);
+    const mods = new Set([e.metaKey && "super", e.ctrlKey && "ctrl", e.altKey && "alt", e.shiftKey && "shift"].filter(Boolean));
+    return endCapture(makeCombo(mods, id));
+  }
+  if (dlg.open) return;
+  if (MOD_KEYS[e.key]) { state.held.add(MOD_KEYS[e.key]); renderBoard(); return; }
+  if (e.key === "Escape") {
+    if (search.value) { search.value = ""; state.q = ""; render(); }
+    else window.close();
+    e.preventDefault(); return;
+  }
+  if (document.activeElement !== search && (e.key === "/" || (e.key.length === 1 && !e.ctrlKey && !e.altKey && !e.metaKey))) {
+    search.focus();
+    if (e.key === "/") e.preventDefault();
+  }
+});
+addEventListener("keyup", e => { if (MOD_KEYS[e.key]) { state.held.delete(MOD_KEYS[e.key]); renderBoard(); } });
+addEventListener("blur", () => { state.held.clear(); renderBoard(); });
+
+function fit() {
+  const u = Math.max(38, Math.min(78, (innerWidth - 44 - 252 - 17 * 5) / 18.6));
+  document.documentElement.style.setProperty("--u", u + "px");
+}
+addEventListener("resize", () => { fit(); renderList(); });
+fit();
+api("/api/state").then(load).catch(e => {
+  $("banners").append(el("div", "banner err", "Could not load keybindings: " + e.message));
+});
+</script>
+</body>
+</html>

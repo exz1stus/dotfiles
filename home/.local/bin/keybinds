@@ -1,0 +1,428 @@
+#!/usr/bin/env python3
+"""keybinds: view, run, rebind and create Hyprland actions.
+
+  keybinds                         open the viewer/editor (run again to close it)
+  keybinds rofi                    pick any action in rofi and run it
+  keybinds list                    print every action:  group  keys  description  id
+  keybinds run ID                  run an action now
+  keybinds bind ID [KEYS ...]      set an action's keys ("SUPER + Y"); no KEYS = unbind
+  keybinds reset ID                back to the keys its definition gives it
+  keybinds add "Description" "shell command" [--key KEYS] [--term] [--app] [--group G] [--id ID]
+  keybinds remove ID               delete an action you added
+
+Actions are defined in ~/.config/hypr/actions/*.lua (see conf/actions.lua).
+Your rebinds and added commands are stored in ~/.config/hypr/keymap.json.
+"""
+import http.server
+import json
+import os
+import re
+import secrets
+import signal
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+from pathlib import Path
+from urllib.parse import parse_qs, urlparse
+
+HOME = Path.home()
+RUNTIME = Path(os.environ.get("XDG_RUNTIME_DIR", "/tmp"))
+EXPORT = RUNTIME / "hypr-actions.json"
+PIDFILE = RUNTIME / "keybinds.pid"
+KEYMAP = HOME / ".config/hypr/keymap.json"
+WEB = HOME / ".local/share/keybinds"
+PROFILE = Path(os.environ.get("XDG_CACHE_HOME", HOME / ".cache")) / "keybinds/chrome-profile"
+ID_RE = re.compile(r"^[A-Za-z0-9_.-]+$")
+MODS = ["SUPER", "CTRL", "ALT", "SHIFT"]
+MOD_ALIAS = {"SUPER": "SUPER", "WIN": "SUPER", "LOGO": "SUPER", "MOD4": "SUPER", "CTRL": "CTRL",
+             "CONTROL": "CTRL", "ALT": "ALT", "MOD1": "ALT", "SHIFT": "SHIFT"}
+MASK = {"SUPER": 64, "CTRL": 4, "ALT": 8, "SHIFT": 1}
+
+
+class Fail(Exception):
+    pass
+
+
+# ------------------------------------------------------------------ registry
+def registry():
+    try:
+        return json.loads(EXPORT.read_text())
+    except FileNotFoundError:
+        raise Fail(f"{EXPORT} is missing: is conf/actions.lua loaded by hyprland.lua?")
+
+
+def action(reg, id_):
+    for a in reg["actions"]:
+        if a["id"] == id_:
+            return a
+    raise Fail(f"no action with id '{id_}' (see: keybinds list)")
+
+
+def normalize(combo):
+    mods, key = set(), None
+    for part in str(combo).split("+"):
+        part = part.strip()
+        if part.upper() in MOD_ALIAS:
+            mods.add(MOD_ALIAS[part.upper()])
+        elif part:
+            key = part
+    if not key:
+        raise Fail(f"'{combo}' has no key, only modifiers")
+    return " + ".join([m for m in MODS if m in mods] + [key])
+
+
+def same(a, b):
+    return a.lower() == b.lower()
+
+
+def hypr(*args):
+    return subprocess.run(["hyprctl", *args], capture_output=True, text=True)
+
+
+def reload():
+    """Reload Hyprland and wait until the registry is rewritten."""
+    before = EXPORT.stat().st_mtime_ns if EXPORT.exists() else 0
+    hypr("reload")
+    for _ in range(60):
+        if EXPORT.exists() and EXPORT.stat().st_mtime_ns != before:
+            break
+        time.sleep(0.05)
+    errors = hypr("configerrors").stdout.strip()
+    reg = registry()
+    if errors:
+        reg.setdefault("errors", []).append(errors)
+    return reg
+
+
+# ------------------------------------------------------------------ keymap.json
+def read_keymap():
+    try:
+        km = json.loads(KEYMAP.read_text())
+    except FileNotFoundError:
+        km = {}
+    except json.JSONDecodeError as e:
+        raise Fail(f"{KEYMAP} is not valid JSON ({e}); fix it by hand first")
+    km.setdefault("keys", {})
+    km.setdefault("actions", [])
+    return km
+
+
+def write_keymap(km):
+    text = json.dumps({"keys": km["keys"], "actions": km["actions"]}, indent=2, ensure_ascii=False) + "\n"
+    fd, tmp = tempfile.mkstemp(dir=KEYMAP.parent, prefix=".keymap.")
+    with os.fdopen(fd, "w") as f:
+        f.write(text)
+    os.replace(tmp, KEYMAP.resolve())
+
+
+def _set_keys(km, a, keys):
+    keys = [normalize(k) for k in keys]
+    if a["custom"]:
+        for c in km["actions"]:
+            if c["id"] == a["id"]:
+                c["keys"] = keys
+    elif [k.lower() for k in keys] == [k.lower() for k in a["default_keys"]]:
+        km["keys"].pop(a["id"], None)
+    else:
+        km["keys"][a["id"]] = keys
+
+
+def users_of(reg, combo, but=None):
+    return [a for a in reg["actions"] if a["id"] != but and any(same(k, combo) for k in a["keys"])]
+
+
+def bind(id_, keys, steal=False):
+    """Give action `id_` exactly `keys`. steal=True takes them away from other actions."""
+    reg, km = registry(), read_keymap()
+    a = action(reg, id_)
+    keys = [normalize(k) for k in keys]
+    taken = {k: users_of(reg, k, but=id_) for k in keys}
+    taken = {k: v for k, v in taken.items() if v}
+    if taken and not steal:
+        raise Fail("already used: " + "; ".join(f"{k} by {', '.join(x['id'] for x in v)}" for k, v in taken.items())
+                   + " (use --steal to take them)")
+    for k, others in taken.items():
+        for o in others:
+            _set_keys(km, o, [x for x in o["keys"] if not same(x, k)])
+    _set_keys(km, a, keys)
+    write_keymap(km)
+    return reload()
+
+
+def reset(id_):
+    reg, km = registry(), read_keymap()
+    a = action(reg, id_)
+    if a["custom"]:
+        raise Fail(f"'{id_}' is your own action: use bind to change its keys")
+    km["keys"].pop(id_, None)
+    write_keymap(km)
+    return reload()
+
+
+def save_action(desc, cmd, keys=(), term=False, app=False, group="Custom", id_=None, steal=False):
+    if not desc or not desc.strip() or not cmd or not cmd.strip():
+        raise Fail("an action needs a description and a command")
+    reg, km = registry(), read_keymap()
+    if not id_:
+        slug = re.sub(r"[^a-z0-9]+", "-", desc.lower()).strip("-")[:40] or "action"
+        id_, n = "custom." + slug, 2
+        while any(a["id"] == id_ for a in reg["actions"]):
+            id_, n = f"custom.{slug}-{n}", n + 1
+    if not ID_RE.match(id_):
+        raise Fail("id must be letters, digits, '.', '-' or '_'")
+    existing = next((a for a in reg["actions"] if a["id"] == id_), None)
+    if existing and not existing["custom"]:
+        raise Fail(f"'{id_}' is defined in {existing['source']}; pick another id")
+    keys = [normalize(k) for k in keys]
+    taken = {k: users_of(reg, k, but=id_) for k in keys}
+    taken = {k: v for k, v in taken.items() if v}
+    if taken and not steal:
+        raise Fail("already used: " + "; ".join(f"{k} by {', '.join(x['id'] for x in v)}" for k, v in taken.items()))
+    for k, others in taken.items():
+        for o in others:
+            _set_keys(km, o, [x for x in o["keys"] if not same(x, k)])
+    entry = {"id": id_, "group": (group or "Custom").strip(), "desc": desc.strip(), "cmd": cmd.strip(),
+             "term": bool(term), "app": bool(app), "keys": keys}
+    km["actions"] = [c for c in km["actions"] if c["id"] != id_] + [entry]
+    write_keymap(km)
+    return reload(), id_
+
+
+def remove(id_):
+    reg, km = registry(), read_keymap()
+    if not action(reg, id_)["custom"]:
+        raise Fail(f"'{id_}' comes from {action(reg, id_)['source']}; unbind it instead, or delete it there")
+    km["actions"] = [c for c in km["actions"] if c["id"] != id_]
+    km["keys"].pop(id_, None)
+    write_keymap(km)
+    return reload()
+
+
+def run(id_):
+    if not ID_RE.match(id_):
+        raise Fail("bad id")
+    out = hypr("repl", f'return Actions.run("{id_}")').stdout.strip()
+    if "true" not in out:
+        raise Fail(f"could not run '{id_}': {out or 'no such action'}")
+
+
+def unmanaged(reg):
+    """Binds made with hl.bind directly instead of through an action."""
+    known = {k.lower() for a in reg["actions"] for k in a["keys"]}
+    out = []
+    try:
+        binds = json.loads(hypr("binds", "-j").stdout or "[]")
+    except json.JSONDecodeError:
+        return out
+    for b in binds:
+        combo = " + ".join([m for m in MODS if b["modmask"] & MASK[m]] + [b["key"]])
+        if combo.lower() not in known:
+            out.append({"combo": combo, "desc": b.get("description") or b.get("dispatcher", "")})
+    return out
+
+
+# ------------------------------------------------------------------ CLI
+def pretty(combo):
+    names = {"SUPER": "Super", "CTRL": "Ctrl", "ALT": "Alt", "SHIFT": "Shift"}
+    return " + ".join(names.get(p, p) for p in combo.split(" + "))
+
+
+def cmd_list():
+    for a in registry()["actions"]:
+        keys = ", ".join(pretty(k) for k in a["keys"]) or "—"
+        print(f"{a['group']:<12} {keys:<34} {a['desc']:<42} {a['id']}")
+
+
+def cmd_rofi():
+    reg = registry()
+    acts = reg["actions"]
+    esc = lambda s: s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    rows = []
+    for a in acts:
+        keys = "  ".join(pretty(k) for k in a["keys"])
+        rows.append(f"{esc(a['desc'])}  <span alpha='55%'>{esc(a['group'])}{'  ·  ' + esc(keys) if keys else ''}</span>")
+    r = subprocess.run(["rofi", "-dmenu", "-i", "-markup-rows", "-format", "i", "-p", "  Actions",
+                        "-theme-str", "window { width: 760px; }"],
+                       input="\n".join(rows), capture_output=True, text=True)
+    if r.returncode == 0 and r.stdout.strip().isdigit():
+        run(acts[int(r.stdout.strip())]["id"])
+
+
+# ------------------------------------------------------------------ viewer
+def alive(pid):
+    try:
+        os.kill(pid, 0)
+        return Path(f"/proc/{pid}/cmdline").read_bytes().find(b"keybinds") >= 0
+    except (OSError, ValueError):
+        return False
+
+
+def start_server():
+    """Serve the viewer and its API on 127.0.0.1 (random port). Returns (server, url)."""
+    token = secrets.token_urlsafe(24)
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def log_message(self, *a):
+            pass
+
+        def send(self, code, body, ctype="application/json"):
+            data = body if isinstance(body, bytes) else json.dumps(body, ensure_ascii=False).encode()
+            self.send_response(code)
+            self.send_header("Content-Type", ctype + "; charset=utf-8")
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(data)
+
+        def trusted(self):
+            host_ok = self.headers.get("Host") == f"127.0.0.1:{port}"
+            return host_ok and secrets.compare_digest(self.headers.get("X-Token", ""), token)
+
+        def state(self, reg=None):
+            reg = reg or registry()
+            return {"registry": reg, "unmanaged": unmanaged(reg), "keymap": str(KEYMAP)}
+
+        def do_GET(self):
+            url = urlparse(self.path)
+            if url.path == "/":
+                if self.headers.get("Host") != f"127.0.0.1:{port}" or parse_qs(url.query).get("t") != [token]:
+                    return self.send(403, b"forbidden", "text/plain")
+                html = (WEB / "index.html").read_text().replace("__TOKEN__", token)
+                return self.send(200, html.encode(), "text/html")
+            if url.path == "/api/state" and self.trusted():
+                return self.send(200, self.state())
+            self.send(404, b"not found", "text/plain")
+
+        def do_POST(self):
+            if not self.trusted() or self.headers.get("Content-Type", "").split(";")[0] != "application/json":
+                return self.send(403, {"error": "forbidden"})
+            try:
+                body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
+                path = urlparse(self.path).path
+                if path == "/api/bind":
+                    return self.send(200, self.state(bind(body["id"], body.get("keys", []), body.get("steal", False))))
+                if path == "/api/reset":
+                    return self.send(200, self.state(reset(body["id"])))
+                if path == "/api/save":
+                    reg, new_id = save_action(body.get("desc"), body.get("cmd"), body.get("keys", []),
+                                              body.get("term"), body.get("app"), body.get("group") or "Custom",
+                                              body.get("id"), body.get("steal", False))
+                    return self.send(200, {**self.state(reg), "id": new_id})
+                if path == "/api/remove":
+                    return self.send(200, self.state(remove(body["id"])))
+                if path == "/api/run":
+                    run(body["id"])
+                    return self.send(200, {"ok": True})
+                self.send(404, {"error": "unknown endpoint"})
+            except Fail as e:
+                self.send(400, {"error": str(e)})
+            except (KeyError, ValueError, TypeError) as e:
+                self.send(400, {"error": f"bad request: {e}"})
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    port = server.server_address[1]
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    return server, f"http://127.0.0.1:{port}/?t={token}"
+
+
+def viewer():
+    # Second press closes it. Also catches a viewer browser left over without its server.
+    closed = False
+    try:
+        pid = int(PIDFILE.read_text())
+        if alive(pid):
+            os.kill(pid, signal.SIGTERM)
+            closed = True
+    except (FileNotFoundError, ValueError):
+        pass
+    if subprocess.run(["pkill", "-f", "--", f"--user-data-dir={PROFILE}"]).returncode == 0 or closed:
+        return
+    PIDFILE.write_text(str(os.getpid()))
+    server, url = start_server()
+    browser = next((b for b in ("google-chrome-stable", "chromium") if subprocess.run(
+        ["sh", "-c", f"command -v {b}"], capture_output=True).returncode == 0), None)
+    if browser:
+        # Own profile = own process, so --class sticks (window rule "keybinds" floats it)
+        child = subprocess.Popen([browser, f"--app={url}", "--class=keybinds", f"--user-data-dir={PROFILE}",
+                                  "--no-first-run", "--no-default-browser-check", "--disable-features=Translate"],
+                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    else:
+        child = subprocess.Popen(["xdg-open", url])
+
+    def stop(*_):
+        try:
+            os.killpg(child.pid, signal.SIGTERM)
+        except OSError:
+            pass
+    signal.signal(signal.SIGTERM, stop)
+    signal.signal(signal.SIGINT, stop)
+    try:
+        child.wait()
+    finally:
+        server.shutdown()
+        try:
+            if PIDFILE.read_text() == str(os.getpid()):
+                PIDFILE.unlink()
+        except OSError:
+            pass
+
+
+# ------------------------------------------------------------------ main
+def main(argv):
+    flags = {a for a in argv if a.startswith("--")}
+    args = [a for a in argv if not a.startswith("--")]
+
+    def opt(name):
+        for i, a in enumerate(argv):
+            if a == name and i + 1 < len(argv):
+                return argv[i + 1]
+        return None
+    for name in ("--key", "--group", "--id"):     # values of these flags aren't positional args
+        v = opt(name)
+        if v is not None and v in args:
+            args.remove(v)
+
+    cmd = args[0] if args else ("rofi" if "--rofi" in flags else "list" if "--list" in flags else "")
+    rest = args[1:]
+    if cmd == "":
+        viewer()
+    elif cmd == "serve":                          # debugging / other front ends: API only, no window
+        _, url = start_server()
+        print(url, flush=True)
+        try:
+            threading.Event().wait()
+        except KeyboardInterrupt:
+            pass
+    elif cmd == "list":
+        cmd_list()
+    elif cmd == "rofi":
+        cmd_rofi()
+    elif cmd == "run" and len(rest) == 1:
+        run(rest[0])
+    elif cmd == "bind" and rest:
+        bind(rest[0], rest[1:], "--steal" in flags)
+        print(f"{rest[0]}: {', '.join(rest[1:]) or 'unbound'}")
+    elif cmd == "reset" and len(rest) == 1:
+        reset(rest[0])
+    elif cmd == "add" and len(rest) == 2:
+        keys = [opt("--key")] if opt("--key") else []
+        _, new_id = save_action(rest[0], rest[1], keys, "--term" in flags, "--app" in flags,
+                                opt("--group") or "Custom", opt("--id"), "--steal" in flags)
+        print(f"added {new_id}")
+    elif cmd == "remove" and len(rest) == 1:
+        remove(rest[0])
+    else:
+        print(__doc__.strip())
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main(sys.argv[1:]))
+    except Fail as e:
+        print(f"keybinds: {e}", file=sys.stderr)
+        if not sys.stderr.isatty():
+            subprocess.run(["notify-send", "Keybindings", str(e)])
+        sys.exit(1)

@@ -21,6 +21,10 @@ hl.window_rule({ name = "float-dialogs",
                  match = { title = "^(Open File.*|Save File.*|Save As.*|Open Folder.*|File Upload.*|Select.*|Choose.*)$" },
                  float = true, center = true })
 
+-- Keybindings viewer (~/.local/bin/keybinds)
+hl.window_rule({ name = "keybinds", match = { class = "^keybinds$" }, float = true, center = true,
+                 size = { "monitor_w*0.78", "monitor_h*0.86" } })
+
 -- Picture-in-Picture
 hl.window_rule({
     name  = "pip",
