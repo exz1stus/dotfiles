@@ -15,7 +15,9 @@ local AGENT = TERMINAL .. " --class " .. CLASS .. " --directory " .. os.getenv("
 -- An agent window always lives on the agents desktop, wherever it was started from.
 hl.window_rule({ name = "claude-agents", match = { class = "^" .. CLASS .. "$" }, workspace = "special:" .. WS })
 -- Showing the desktop while it's empty starts the first agent.
-hl.workspace_rule({ workspace = "special:" .. WS, on_created_empty = APP .. AGENT })
+hl.on("workspace.created", function(ws)
+    if ws.name == "special:" .. WS and ws.is_empty then hl.exec_cmd(APP .. AGENT) end
+end)
 
 local def = A.group("Agents")
 def{ "agent.toggle", "Toggle Claude agents desktop",     "SUPER + A",         run = dsp.workspace.toggle_special(WS) }
