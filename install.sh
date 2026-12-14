@@ -54,8 +54,9 @@ done < <(find . -mindepth 2 -maxdepth 2 \( -path './.config/*' -o -path './.loca
 cd "$DOT"
 stow --restow --target="$HOME" home
 
-say "5/7  GTK / icon / cursor theme"
+say "5/7  GTK / icon / cursor theme, English locale"
 "$DOT/scripts/gsettings.sh"
+"$DOT/scripts/locale.sh"
 
 say "6/7  User services"
 systemctl --user daemon-reload
