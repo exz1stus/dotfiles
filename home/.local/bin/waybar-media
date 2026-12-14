@@ -121,14 +121,16 @@ set_icon() { # path -> image module (only signals waybar when it changes)
 }
 
 # --- the island text + tooltip -------------------------------------------------------
-LASTKEY="" SRC_LABEL="" LASTTRY=0
+LASTKEY="" SRC_LABEL="" LASTTRY=0 SHOWN_STATUS="" SHOWN_TRACK=""
+HOLD_US=1500000   # a playing track briefly replaced by a non-playing one is held this long
 emit_info() { # instance name status artist title album position length
   local inst=$1 name=$2 status=$3 artist=$4 title=$5 album=$6 pos=${7:-0} len=${8:-0}
   if [[ -z $inst || $status == Stopped || -z $title$artist ]]; then
-    : > "$STATE"; set_icon ""; LASTKEY=""
+    : > "$STATE"; set_icon ""; LASTKEY=""; SHOWN_STATUS=""
     echo '{"text":"","class":"stopped"}'; return
   fi
   printf '%s' "$inst" > "$STATE"
+  SHOWN_STATUS=$status SHOWN_TRACK="$title|$artist"
 
   # source/icon: worked out when the track changes, not on every position tick. A browser
   # tab's title lags a fresh video by a moment, so an unknown site is retried every 3 s.
@@ -188,12 +190,34 @@ refresh() {
 case "${1:-}" in
   info)
     : > "$STATE"; refresh
+    pending="" pend_at=0
     playerctl -a -F metadata --format "$FMT" 2>/dev/null |
-      while IFS=$US read -r inst name status artist title album pos len; do
+      while :; do
+        if [[ -n $pending ]]; then IFS=$US read -r -t 0.25 inst name status artist title album pos len
+        else IFS=$US read -r inst name status artist title album pos len; fi
+        rc=$?
+        if (( rc > 128 )); then   # read timed out: a held change that lasted is real after all
+          if [[ -n $pending ]] && (( ${EPOCHREALTIME//[.,]/} - pend_at >= HOLD_US )); then
+            IFS=$US read -r inst name status artist title album pos len <<<"$pending"; pending=""
+            emit_info "$inst" "$name" "$status" "$artist" "$title" "$album" "$pos" "$len"
+          fi
+          continue
+        fi
+        (( rc != 0 )) && break
         shown=$(cat "$STATE" 2>/dev/null)
         # another player's update while the shown one is playing: ignore unless it starts playing
         if [[ -n $shown && $inst != "$shown" && $status != Playing ]] \
            && [[ $(playerctl -p "$shown" status 2>/dev/null) == Playing ]]; then continue; fi
+        # Skipping in a browser: Chrome has one MPRIS entry and hands it to another tab's
+        # (paused) media for a moment. A playing track turning into a different, not-playing
+        # one is held for HOLD_US; the next track normally starts playing before that.
+        if [[ $SHOWN_STATUS == Playing && -n $title$artist && $status != Playing \
+              && "$title|$artist" != "$SHOWN_TRACK" ]]; then
+          [[ -z $pending ]] && pend_at=${EPOCHREALTIME//[.,]/}
+          pending="$inst$US$name$US$status$US$artist$US$title$US$album$US$pos$US$len"
+          continue
+        fi
+        pending=""
         if [[ -z $inst || $status == Stopped || -z $title$artist ]]; then refresh
         else emit_info "$inst" "$name" "$status" "$artist" "$title" "$album" "$pos" "$len"; fi
       done ;;

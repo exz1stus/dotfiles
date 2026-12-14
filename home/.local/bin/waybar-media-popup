@@ -14,7 +14,7 @@ bar's top-border pixels, animates a black pill from the island rect to the card 
 catches clicks outside the card while open. Follows the player the bar shows
 ($XDG_RUNTIME_DIR/waybar-media/player, written by waybar-media).
 """
-import hashlib, json, math, os, signal, subprocess, sys, time, urllib.parse, urllib.request
+import colorsys, hashlib, json, math, os, signal, subprocess, sys, time, urllib.parse, urllib.request
 
 sys.dont_write_bytecode = True
 import gi
@@ -40,8 +40,17 @@ CARD_RADIUS = 34
 PAD = 16
 COVER = CARD_H - 2 * PAD - 26   # square cover; the progress row sits under it
 COVER_RADIUS = 14
-EXPAND_MS, COLLAPSE_MS = 260, 170
-OVERSHOOT = 1.1             # spring overshoot of the expansion (0 = none)
+# opening, in two steps: the pill stretches sideways, then drops down; the content
+# arrives last, group by group (cover, text, controls, progress)
+H_MS, V_DELAY_MS, V_MS = 360, 200, 480
+CONTENT_DELAY_MS, CONTENT_STAGGER_MS, CONTENT_FADE_MS = 380, 55, 260
+CONTENT_RISE = 10                    # px the content floats up while fading in
+SPRING_H, SPRING_V = 0.74, 0.64      # damping: 1 = no bounce, lower = bouncier
+# closing, reversed: content out, height up, then width in
+CLOSE_FADE_MS, CLOSE_V_MS, CLOSE_H_DELAY_MS, CLOSE_H_MS = 120, 260, 170, 280
+GLOW = 0.30                 # cover-coloured glow inside the card (0 = off)
+SHADOW = 0.45               # drop shadow strength (0 = off)
+DEBOUNCE_MS = 400           # ignore repeat clicks this soon after opening / closing
 AWAY_CLOSE_MS = 900         # pointer off the card this long -> shrink
 NO_HOVER_CLOSE_MS = 4000    # pointer never reaches the card -> shrink
 BORDER = (0x1c / 255,) * 3  # island border colour, also used to find islands on screen
@@ -132,13 +141,29 @@ def rounded(cr, x, y, w, h, r):
     cr.close_path()
 
 
-def spring(t):   # ease-out with a little overshoot (expand)
-    c = OVERSHOOT
-    return 1 + (c + 1) * (t - 1) ** 3 + c * (t - 1) ** 2
+def clamp01(t):
+    return 0.0 if t <= 0 else 1.0 if t >= 1 else t
 
 
-def ease_in(t):  # collapse: starts gently, snaps into the island
-    return t * t * t
+def spring(t, zeta):
+    """Damped spring from 0 to 1 over t in [0, 1] (settled by t = 1); zeta < 1 overshoots."""
+    if t <= 0:
+        return 0.0
+    if t >= 1:
+        return 1.0
+    w = 6.2 / zeta                       # e^(-zeta*w) ~ 0.2 % left at t = 1
+    wd = w * math.sqrt(1 - zeta * zeta)
+    return 1 - math.exp(-zeta * w * t) * (math.cos(wd * t) + zeta * w / wd * math.sin(wd * t))
+
+
+def ease_out(t):
+    t = clamp01(t)
+    return 1 - (1 - t) ** 3
+
+
+def ease_in_out(t):
+    t = clamp01(t)
+    return 4 * t ** 3 if t < 0.5 else 1 - (-2 * t + 2) ** 3 / 2
 
 
 def lerp(a, b, t):
@@ -198,7 +223,7 @@ def plan(cur, mon_w, runs):
 class Cover(Gtk.DrawingArea):
     def __init__(self, size):
         super().__init__()
-        self.size, self.pixbuf = size, None
+        self.size, self.pixbuf, self.glow = size, None, None
         self.set_size_request(size, size)
         self.connect("draw", self.on_draw)
 
@@ -212,6 +237,11 @@ class Cover(Gtk.DrawingArea):
             s = min(pb.get_width(), pb.get_height())
             pb = pb.new_subpixbuf((pb.get_width() - s) // 2, (pb.get_height() - s) // 2, s, s)
             self.pixbuf = pb.scale_simple(self.size, self.size, GdkPixbuf.InterpType.HYPER)
+        self.glow = None
+        if self.pixbuf:   # average colour, a bit brighter and more saturated
+            r, g, b = self.pixbuf.scale_simple(1, 1, GdkPixbuf.InterpType.BILINEAR).get_pixels()[:3]
+            h, sat, v = colorsys.rgb_to_hsv(r / 255, g / 255, b / 255)
+            self.glow = colorsys.hsv_to_rgb(h, min(1.0, sat * 1.35), max(v, 0.65))
         self.queue_draw()
 
     def on_draw(self, _w, cr):
@@ -238,8 +268,11 @@ class Island(Gtk.Window):
     def __init__(self):
         super().__init__()
         self.state = "hidden"           # hidden | opening | open | closing
-        self.anim = None                # GLib source of the running animation
+        self.timeline, self.tick_id = None, None
         self.island = self.card = self.rect = (0, 0, 1, 1)
+        self.wp = self.hp = 0.0         # horizontal / vertical progress, island 0 -> card 1
+        self.cp = [0.0] * 4             # content groups' opacity
+        self.last_change = 0.0
         self.art_url, self.refresher, self.away_timer, self.hovered = None, None, None, False
         self.set_app_paintable(True)
         if self.get_screen().get_rgba_visual():
@@ -257,7 +290,7 @@ class Island(Gtk.Window):
         self.build()
         self.add_events(Gdk.EventMask.BUTTON_PRESS_MASK | Gdk.EventMask.POINTER_MOTION_MASK)
         self.connect("draw", self.on_draw)
-        self.connect("button-press-event", lambda *_: self.close())  # card background or outside
+        self.connect("button-press-event", self.on_press)   # card background or outside
         self.connect("motion-notify-event", self.on_motion)
         # pointer gone to another monitor (the click catcher only covers this one)
         self.add_events(Gdk.EventMask.LEAVE_NOTIFY_MASK)
@@ -296,6 +329,7 @@ class Island(Gtk.Window):
             b.connect("clicked", lambda _b, c=cmd: (sh("playerctl", "-p", player(), c), self.refresh()))
             ctl.pack_start(b, False, False, 0)
         top.pack_end(ctl, False, False, 0)
+        self.groups = [cover_ev, text, ctl]
 
         row = Gtk.Box(spacing=10)
         self.pos, self.len = label("time", 0, False), label("time", 1, False)
@@ -304,6 +338,7 @@ class Island(Gtk.Window):
         row.pack_start(self.progress, True, True, 0)
         row.pack_start(self.len, False, False, 0)
         grid.pack_end(row, False, False, 0)
+        self.groups.append(row)
 
     def refresh(self):
         if self.state in ("hidden", "closing"):
@@ -326,12 +361,21 @@ class Island(Gtk.Window):
         return True
 
     # -- open / close ---------------------------------------------------------------------
+    def recent_change(self):
+        return (time.monotonic() - self.last_change) * 1000 < DEBOUNCE_MS
+
     def toggle(self, *_):
-        if self.state in ("open", "opening"):
-            self.close()
-        else:
-            self.open()
+        if not self.recent_change():         # double clicks land here twice
+            if self.state in ("open", "opening"):
+                self.close()
+            else:
+                self.open()
         return False   # runs from idle_add: once
+
+    def on_press(self, _w, e):
+        if e.type == Gdk.EventType.BUTTON_PRESS and not self.recent_change():
+            self.close()
+        return True
 
     def open(self):
         if not metadata(player()):
@@ -342,27 +386,47 @@ class Island(Gtk.Window):
             runs = bar_islands(mon, mon_w)
             gmon = Gdk.Display.get_default().get_monitor_at_point(int(cur["x"]), int(cur["y"]))
             GtkLayerShell.set_monitor(self, gmon)
-        except Exception:
+        except Exception as e:
+            print("waybar-media-popup: island not found:", repr(e), file=sys.stderr)
             cur, mon_w, runs = {"x": 300, "mon_x": 0}, 1920, []
         self.island, self.card = plan(cur, mon_w, runs)
         cx, cy, cw, ch = self.card
         self.content.set_size_request(int(cw - 2 * PAD), int(ch - 2 * PAD))
-        self.fixed.move(self.content, int(cx + PAD), int(cy + PAD))
 
         self.state, self.drawn, self.hovered = "opening", False, False
-        self.rect = self.island
-        self.content.set_opacity(0)
+        self.last_change = time.monotonic()
+        self.wp, self.hp, self.cp = 0.0, 0.0, [0.0] * 4
+        self.apply()
         self.refresh()
         self.show()
         self.refresher = GLib.timeout_add(500, self.refresh)
         GLib.timeout_add(NO_HOVER_CLOSE_MS, lambda: self.hovered or self.close())
-        self.animate(self.card, EXPAND_MS, spring, lambda: setattr(self, "state", "open"))
+
+        stagger = [CONTENT_DELAY_MS + i * CONTENT_STAGGER_MS for i in range(4)]
+
+        def frame(t):
+            self.wp = spring(t / H_MS, SPRING_H)
+            self.hp = spring((t - V_DELAY_MS) / V_MS, SPRING_V)
+            self.cp = [ease_out((t - d) / CONTENT_FADE_MS) for d in stagger]
+            return t >= max(V_DELAY_MS + V_MS, stagger[-1] + CONTENT_FADE_MS)
+
+        self.run(frame, lambda: setattr(self, "state", "open"))
 
     def close(self, *_):
         if self.state in ("hidden", "closing"):
             return False
         self.state = "closing"
-        self.animate(self.island, COLLAPSE_MS, ease_in, self.finish_close)
+        self.last_change = time.monotonic()
+        w0, h0, c0 = self.wp, self.hp, list(self.cp)
+
+        def frame(t):
+            k = 1 - ease_out(t / CLOSE_FADE_MS)
+            self.cp = [c * k for c in c0]
+            self.hp = h0 * (1 - ease_in_out(t / CLOSE_V_MS))
+            self.wp = w0 * (1 - ease_in_out((t - CLOSE_H_DELAY_MS) / CLOSE_H_MS))
+            return t >= CLOSE_H_DELAY_MS + CLOSE_H_MS
+
+        self.run(frame, self.finish_close)
         return False
 
     def away_close(self):
@@ -379,33 +443,47 @@ class Island(Gtk.Window):
             GLib.source_remove(self.refresher); self.refresher = None
 
     # -- animation ----------------------------------------------------------------------
-    def animate(self, dst, ms, ease, done):
-        if self.anim:
-            GLib.source_remove(self.anim)
-        src, start = self.rect, None
+    def run(self, frame, done):
+        """Drive frame(ms since the first frame on screen) -> finished? off the display's
+        frame clock, then call done()."""
+        self.timeline = [frame, done, None]
+        if not self.tick_id:
+            self.tick_id = self.add_tick_callback(self.on_tick)
 
-        def tick():
-            nonlocal start
-            if not self.drawn:      # the clock starts at the first frame actually on screen
-                return True
-            start = start or time.monotonic()
-            t = min(1.0, (time.monotonic() - start) * 1000 / ms)
-            old = self.rect
-            self.rect = tuple(lerp(a, b, ease(t)) for a, b in zip(src, dst))
-            grow = (self.rect[3] - BAR_HEIGHT) / (CARD_H - BAR_HEIGHT)
-            self.content.set_opacity(max(0.0, min(1.0, (grow - 0.55) / 0.45)))
-            # redraw only around the old and new shape (the window is the whole monitor)
-            x0 = int(min(old[0], self.rect[0])) - 30; y0 = 0
-            x1 = int(max(old[0] + old[2], self.rect[0] + self.rect[2])) + 30
-            y1 = int(max(old[1] + old[3], self.rect[1] + self.rect[3])) + 30
-            self.queue_draw_area(x0, y0, x1 - x0, y1 - y0)
-            if t >= 1.0:
-                self.anim = None
-                done()
-                return False
+    def on_tick(self, _w, clock):
+        if not self.timeline:
+            self.tick_id = None
+            return False
+        if not self.drawn:          # the clock starts at the first frame actually shown
             return True
+        frame, done, t0 = self.timeline
+        now = clock.get_frame_time() / 1000.0
+        if t0 is None:
+            self.timeline[2] = t0 = now
+        finished = frame(now - t0)
+        self.apply()
+        if finished:
+            self.timeline, self.tick_id = None, None
+            done()
+            return False
+        return True
 
-        self.anim = GLib.timeout_add(7, tick)
+    def apply(self):
+        """Turn wp / hp / cp into the shape, the content's opacity and its float-in offset."""
+        ix, iy, iw, ih = self.island
+        cx, cy, cw, ch = self.card
+        old = self.rect
+        self.rect = (lerp(ix, cx, self.wp), iy, lerp(iw, cw, self.wp), lerp(ih, ch, self.hp))
+        for group, c in zip(self.groups, self.cp):
+            group.set_opacity(c)
+        rise = CONTENT_RISE * (1 - sum(self.cp) / len(self.cp))
+        self.fixed.move(self.content, int(cx + PAD), int(cy + PAD + rise))
+        # redraw only around the old and new shape plus the shadow (window = whole monitor)
+        m = 40
+        x0 = int(min(old[0], self.rect[0])) - m
+        x1 = int(max(old[0] + old[2], self.rect[0] + self.rect[2])) + m
+        y1 = int(max(old[1] + old[3], self.rect[1] + self.rect[3])) + m
+        self.queue_draw_area(max(0, x0), 0, x1 - max(0, x0), y1)
 
     def on_draw(self, _w, cr):
         self.drawn = True
@@ -413,11 +491,38 @@ class Island(Gtk.Window):
         cr.set_source_rgba(0, 0, 0, 0); cr.paint()
         cr.set_operator(cairo.OPERATOR_OVER)
         x, y, w, h = self.rect
-        grow = max(0.0, min(1.0, (h - BAR_HEIGHT) / (CARD_H - BAR_HEIGHT)))
+        grow = clamp01((h - BAR_HEIGHT) / (CARD_H - BAR_HEIGHT))
         r = lerp(BAR_HEIGHT / 2, CARD_RADIUS, grow)
+
+        # soft drop shadow: stacked, growing, faint rounded rects
+        if SHADOW and grow > 0:
+            layers = 12
+            for i in range(layers, 0, -1):
+                s_ = i * 2.0
+                rounded(cr, x - s_, y - s_ * 0.6 + 6 * grow, w + 2 * s_, h + 2 * s_, r + s_)
+                cr.set_source_rgba(0, 0, 0, SHADOW * grow / layers)
+                cr.fill()
+
         rounded(cr, x + 0.5, y + 0.5, w - 1, h - 1, r)
         cr.set_source_rgb(0, 0, 0); cr.fill_preserve()
-        cr.set_source_rgb(*BORDER); cr.set_line_width(1); cr.stroke()
+        cr.save(); cr.clip()
+        glow = self.cover.glow
+        if GLOW and glow and grow > 0:   # ambient light from the cover art
+            gx, gy = self.card[0] + PAD + COVER / 2, self.card[1] + PAD + COVER / 2
+            g = cairo.RadialGradient(gx, gy, 0, gx, gy, self.card[2] * 0.75)
+            g.add_color_stop_rgba(0, *glow, GLOW * grow)
+            g.add_color_stop_rgba(1, *glow, 0)
+            cr.set_source(g); cr.paint()
+        cr.restore()
+
+        # border, lit from the top
+        rounded(cr, x + 0.5, y + 0.5, w - 1, h - 1, r)
+        edge = cairo.LinearGradient(0, y, 0, y + h)
+        edge.add_color_stop_rgba(0, 1, 1, 1, 0.06 + 0.12 * grow)
+        edge.add_color_stop_rgba(min(1.0, BAR_HEIGHT / max(h, 1)), *BORDER, 1)
+        edge.add_color_stop_rgba(1, *BORDER, 1)
+        cr.set_source(edge); cr.set_line_width(1); cr.stroke()
+
         rounded(cr, x + 1, y + 1, w - 2, h - 2, r)   # children only inside the shape
         cr.clip()
         self.propagate_draw(self.get_child(), cr)
