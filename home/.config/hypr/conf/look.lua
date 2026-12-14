@@ -31,6 +31,9 @@ hl.config({
         vrr = 2,                       -- adaptive sync only in fullscreen (games)
         enable_swallow = true,         -- terminal hides while a GUI app it launched is open
         swallow_regex  = "^(kitty)$",
+        -- apps asking for focus (tray click etc.) jump to their workspace;
+        -- limited to the tray apps by the "suppress-events" rule in rules.lua
+        focus_on_activate = true,
     },
     ecosystem = { no_update_news = true, no_donation_nag = true },
     xwayland  = { force_zero_scaling = true },
