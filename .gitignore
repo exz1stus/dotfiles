@@ -4,3 +4,6 @@
 home/.config/fish/fish_variables
 home/.config/gtk-3.0/bookmarks
 home/.config/kitty/themes/
+
+# Claude Code scratch (worktrees)
+.claude/
