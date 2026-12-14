@@ -6,6 +6,7 @@
 #   waybar-media icon            -> path of the source icon (site favicon / app icon), for the image module
 #   waybar-media button prev|toggle|next
 #                                -> follow playback state, print a button icon (empty = hidden)
+#   waybar-media island          -> expand / shrink the island (waybar-media-popup)
 #   waybar-media prev|play-pause|next|raise
 #                                -> act on the player shown in the bar
 #
@@ -212,6 +213,13 @@ case "${1:-}" in
     }
     show "${2:?prev|toggle|next}"
     playerctl -a -F status 2>/dev/null | while read -r _; do sleep 0.05; show "$2"; done ;;
+  island)     # toggle the expanding island; the resident popup listens for SIGUSR1
+              pid=$(cat "$RUN/popup.pid" 2>/dev/null)
+              if [[ -n $pid ]] && grep -qa waybar-media-popup "/proc/$pid/cmdline" 2>/dev/null; then
+                kill -USR1 "$pid"
+              else
+                setsid -f "$(dirname "$(readlink -f "$0")")/waybar-media-popup" >/dev/null 2>&1
+              fi ;;
   prev)       playerctl -p "$(current)" previous ;;
   next)       playerctl -p "$(current)" next ;;
   play-pause) playerctl -p "$(current)" play-pause ;;
