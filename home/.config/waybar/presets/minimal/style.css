@@ -52,3 +52,17 @@ tooltip label { color: #e6e6e6; padding: 4px; font-family: "JetBrainsMono Nerd F
 #battery.warning:not(.charging)  { color: #ffb86c; }
 #battery.critical:not(.charging) { color: #ff5f5f; }
 #tray > .needs-attention         { background: #ff5f5f; border-radius: 99px; }
+
+/* media island: track + controls. Styled on the children (not #player) so the
+   whole island vanishes when the script hides them (nothing playing). */
+#custom-media, #custom-media-prev, #custom-media-toggle, #custom-media-next {
+  background: #000000; border-top: 1px solid #1c1c1c; border-bottom: 1px solid #1c1c1c; color: #bdbdbd;
+}
+#custom-media { margin-left: 8px; padding: 0 10px 0 14px; color: #d0d0d0;
+                border-left: 1px solid #1c1c1c; border-radius: 14px 0 0 14px; }
+#custom-media.paused { color: #6a6a6a; }
+#custom-media-prev, #custom-media-toggle, #custom-media-next {
+  padding: 0 8px; font-family: "JetBrainsMono Nerd Font"; font-size: 16px;
+}
+#custom-media-next { padding-right: 13px; border-right: 1px solid #1c1c1c; border-radius: 0 14px 14px 0; }
+#custom-media-prev:hover, #custom-media-toggle:hover, #custom-media-next:hover { color: #ffffff; }

@@ -1,0 +1,95 @@
+#!/usr/bin/env bash
+# MPRIS media helper for waybar (Spotify, Chromium/YouTube, Firefox, mpv, ...).
+#
+#   waybar-media info            -> follow the most recently active player, print waybar JSON
+#   waybar-media button prev|toggle|next
+#                                -> follow playback state, print a button icon (empty = hidden)
+#   waybar-media prev|play-pause|next|raise
+#                                -> act on the player shown in the bar
+#
+# "info" stores the shown player in $XDG_RUNTIME_DIR so every control targets
+# the same player as the bar, not whichever one playerctl happens to list first.
+set -u
+STATE="${XDG_RUNTIME_DIR:-/tmp}/waybar-media-player"
+FMT=$'{{playerInstance}}\t{{playerName}}\t{{status}}\t{{artist}}\t{{title}}\t{{album}}'
+MAXLEN=40
+
+current() {
+  local p; p=$(cat "$STATE" 2>/dev/null)
+  # fall back to a playing player, then any player
+  if [[ -z $p ]] || ! playerctl -p "$p" status &>/dev/null; then
+    p=$(playerctl -a metadata --format '{{status}} {{playerInstance}}' 2>/dev/null \
+        | sort -r -k1,1 | awk '$1=="Playing"{print $2; exit} {f=f?f:$2} END{if(f)print f}')
+  fi
+  printf '%s' "$p"
+}
+
+icon_for() {
+  case ${1,,} in
+    spotify*)                          echo "󰓇" ;;
+    chromium*|chrome*|brave*|vivaldi*) echo "󰊯" ;;
+    firefox*|librewolf*|zen*)          echo "󰈹" ;;
+    mpv*|vlc*|celluloid*)              echo "󰕧" ;;
+    *)                                 echo "󰎆" ;;
+  esac
+}
+
+pango() { # quoted replacements: bash 5.2 treats a bare & there as "the match"
+  local amp='&amp;' lt='&lt;' gt='&gt;' s=$1
+  s=${s//&/"$amp"}; s=${s//</"$lt"}; printf '%s' "${s//>/"$gt"}"
+}
+
+emit_info() { # instance name status artist title album
+  local inst=$1 name=$2 status=$3 artist=$4 title=$5 album=$6
+  if [[ -z $inst || $status == Stopped || -z $title$artist ]]; then
+    : > "$STATE"; echo '{"text":"","class":"stopped"}'; return
+  fi
+  printf '%s' "$inst" > "$STATE"
+  local line=$title
+  [[ -n $artist ]] && line="$artist — $title"
+  (( ${#line} > MAXLEN )) && line="${line:0:MAXLEN-1}…"
+  local tip="<b>$(pango "$title")</b>"
+  [[ -n $artist ]] && tip+=$'\n'"$(pango "$artist")"
+  [[ -n $album  ]] && tip+=$'\n'"<i>$(pango "$album")</i>"
+  tip+=$'\n\n'"<small>${name} · ${status,,}   click: play/pause · right: focus app</small>"
+  jq -cn --arg t "<span size='large' rise='-1pt'>$(icon_for "$name")</span>  $(pango "$line")" --arg tip "$tip" --arg c "${status,,}" \
+    '{text:$t, tooltip:$tip, class:$c, alt:$c}'
+}
+
+# When the followed player quits, playerctl prints a blank line; show any other player instead.
+fallback() {
+  local p; : > "$STATE"; p=$(current)
+  if [[ -n $p ]]; then IFS=$'\t' read -r a b c d e f < <(playerctl -p "$p" metadata --format "$FMT" 2>/dev/null)
+    emit_info "${a:-}" "${b:-}" "${c:-}" "${d:-}" "${e:-}" "${f:-}"
+  else emit_info "" "" "" "" "" ""; fi
+}
+
+case "${1:-}" in
+  info)
+    fallback
+    playerctl -a -F metadata --format "$FMT" 2>/dev/null |
+      while IFS=$'\t' read -r inst name status artist title album; do
+        # ignore paused players reporting changes while another one is playing
+        shown=$(cat "$STATE" 2>/dev/null)
+        if [[ -n $shown && $inst != "$shown" && $status != Playing ]] \
+           && [[ $(playerctl -p "$shown" status 2>/dev/null) == Playing ]]; then continue; fi
+        if [[ -z $inst ]]; then fallback; else emit_info "$inst" "$name" "$status" "$artist" "$title" "$album"; fi
+      done ;;
+  button)
+    show() {
+      local st; st=$(playerctl -p "$(current)" status 2>/dev/null)
+      if [[ -z $st || $st == Stopped ]]; then echo; return; fi
+      case $1 in prev) echo "󰒮" ;; next) echo "󰒭" ;;
+                 toggle) [[ $st == Playing ]] && echo "󰏤" || echo "󰐊" ;; esac
+    }
+    show "${2:?prev|toggle|next}"
+    playerctl -a -F status 2>/dev/null | while read -r _; do sleep 0.05; show "$2"; done ;;
+  prev)       playerctl -p "$(current)" previous ;;
+  next)       playerctl -p "$(current)" next ;;
+  play-pause) playerctl -p "$(current)" play-pause ;;
+  raise)      p=$(current); p=${p%%.*}
+              hyprctl clients -j | jq -r --arg p "${p,,}" \
+                '.[] | select((.class|ascii_downcase|contains($p))) | .address' | head -1 |
+                xargs -r -I{} hyprctl dispatch "hl.dsp.focus({ window = \"address:{}\" })" >/dev/null ;;
+  *) sed -n '2,10p' "$0"; exit 1 ;;
+esac

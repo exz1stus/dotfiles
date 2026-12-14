@@ -5,12 +5,25 @@
   "layer": "top", "position": "top", "height": 38,
   "margin-top": 6, "margin-left": 10, "margin-right": 10, "spacing": 0,
 
-  "modules-left":   ["hyprland/workspaces"],
+  "modules-left":   ["hyprland/workspaces", "group/player"],
   "modules-center": ["clock"],
   "modules-right":  ["group/status"],
   // Wi-Fi + Bluetooth live in the tray (nm-applet, blueman): click them for full menus.
   "group/status": { "orientation": "inherit",
                     "modules": ["tray", "pulseaudio", "battery", "custom/notification"] },
+
+  // Media island: any MPRIS player (Spotify, Chromium/YouTube, Firefox, mpv...).
+  // Hidden while nothing is playing. Script: ~/.local/bin/waybar-media
+  "group/player": { "orientation": "inherit",
+                    "modules": ["custom/media", "custom/media-prev", "custom/media-toggle", "custom/media-next"] },
+  "custom/media": {
+    "exec": "~/.local/bin/waybar-media info", "return-type": "json", "escape": false,
+    "on-click": "~/.local/bin/waybar-media play-pause", "on-click-right": "~/.local/bin/waybar-media raise",
+    "on-scroll-up": "~/.local/bin/waybar-media next", "on-scroll-down": "~/.local/bin/waybar-media prev"
+  },
+  "custom/media-prev":   { "exec": "~/.local/bin/waybar-media button prev",   "tooltip": false, "on-click": "~/.local/bin/waybar-media prev" },
+  "custom/media-toggle": { "exec": "~/.local/bin/waybar-media button toggle", "tooltip": false, "on-click": "~/.local/bin/waybar-media play-pause" },
+  "custom/media-next":   { "exec": "~/.local/bin/waybar-media button next",   "tooltip": false, "on-click": "~/.local/bin/waybar-media next" },
 
   "hyprland/workspaces": {
     "format": "{id}",
