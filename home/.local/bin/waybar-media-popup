@@ -42,12 +42,12 @@ COVER = CARD_H - 2 * PAD - 26   # square cover; the progress row sits under it
 COVER_RADIUS = 14
 # opening, in two steps: the pill stretches sideways, then drops down; the content
 # arrives last, group by group (cover, text, controls, progress)
-H_MS, V_DELAY_MS, V_MS = 360, 200, 480
-CONTENT_DELAY_MS, CONTENT_STAGGER_MS, CONTENT_FADE_MS = 380, 55, 260
+H_MS, V_DELAY_MS, V_MS = 240, 130, 320
+CONTENT_DELAY_MS, CONTENT_STAGGER_MS, CONTENT_FADE_MS = 250, 40, 180
 CONTENT_RISE = 10                    # px the content floats up while fading in
 SPRING_H, SPRING_V = 0.74, 0.64      # damping: 1 = no bounce, lower = bouncier
 # closing, reversed: content out, height up, then width in
-CLOSE_FADE_MS, CLOSE_V_MS, CLOSE_H_DELAY_MS, CLOSE_H_MS = 120, 260, 170, 280
+CLOSE_FADE_MS, CLOSE_V_MS, CLOSE_H_DELAY_MS, CLOSE_H_MS = 90, 190, 120, 200
 GLOW = 0.30                 # cover-coloured glow inside the card (0 = off)
 SHADOW = 0.45               # drop shadow strength (0 = off)
 DEBOUNCE_MS = 400           # ignore repeat clicks this soon after opening / closing
@@ -131,13 +131,15 @@ def mmss(us):
     return f"{s // 60}:{s % 60:02d}"
 
 
-def rounded(cr, x, y, w, h, r):
-    r = max(0, min(r, w / 2, h / 2))
+def rounded(cr, x, y, w, h, r, rb=None):
+    """Rounded rectangle; rb = bottom corners' radius (default r)."""
+    lim = min(w / 2, h / 2)
+    rt, rb = max(0, min(r, lim)), max(0, min(r if rb is None else rb, lim))
     cr.new_sub_path()
-    cr.arc(x + w - r, y + r, r, -math.pi / 2, 0)
-    cr.arc(x + w - r, y + h - r, r, 0, math.pi / 2)
-    cr.arc(x + r, y + h - r, r, math.pi / 2, math.pi)
-    cr.arc(x + r, y + r, r, math.pi, 3 * math.pi / 2)
+    cr.arc(x + w - rt, y + rt, rt, -math.pi / 2, 0)
+    cr.arc(x + w - rb, y + h - rb, rb, 0, math.pi / 2)
+    cr.arc(x + rb, y + h - rb, rb, math.pi / 2, math.pi)
+    cr.arc(x + rt, y + rt, rt, math.pi, 3 * math.pi / 2)
     cr.close_path()
 
 
@@ -214,7 +216,7 @@ def plan(cur, mon_w, runs):
     lo = max([r[1] for r in runs if r[1] <= isl[0] + 1] + [0]) + ISLAND_GAP
     hi = min([r[0] for r in runs if r[0] >= isl[1] - 1] + [mon_w]) - ISLAND_GAP
     lo, hi = min(lo, isl[0]), max(hi, isl[1])          # never smaller than the island itself
-    w = min(CARD_W, hi - lo)
+    w = max(min(CARD_W, hi - lo), isl[1] - isl[0])
     cx = min(max(lo, (isl[0] + isl[1]) / 2 - w / 2), hi - w)
     return (isl[0], BAR_TOP, isl[1] - isl[0], BAR_HEIGHT), (cx, BAR_TOP, w, CARD_H)
 
@@ -294,9 +296,7 @@ class Island(Gtk.Window):
         self.connect("motion-notify-event", self.on_motion)
         # pointer gone to another monitor (the click catcher only covers this one)
         self.add_events(Gdk.EventMask.LEAVE_NOTIFY_MASK)
-        self.connect("leave-notify-event", lambda _w, e: e.detail != Gdk.NotifyType.INFERIOR
-                     and self.state == "open" and not self.away_timer
-                     and setattr(self, "away_timer", GLib.timeout_add(AWAY_CLOSE_MS, self.away_close)))
+        self.connect("leave-notify-event", self.on_leave)
         self.connect("key-press-event", lambda _w, e: e.keyval == Gdk.KEY_Escape and self.close())
         self.get_child().show_all()
 
@@ -382,7 +382,7 @@ class Island(Gtk.Window):
             return
         try:   # read the bar while we are not on screen ourselves
             cur, mon, mon_w = cursor_monitor()
-            cur["mon_x"] = mon["x"]
+            cur["mon_x"], cur["mon_y"] = mon["x"], mon["y"]
             runs = bar_islands(mon, mon_w)
             gmon = Gdk.Display.get_default().get_monitor_at_point(int(cur["x"]), int(cur["y"]))
             GtkLayerShell.set_monitor(self, gmon)
@@ -393,7 +393,10 @@ class Island(Gtk.Window):
         cx, cy, cw, ch = self.card
         self.content.set_size_request(int(cw - 2 * PAD), int(ch - 2 * PAD))
 
-        self.state, self.drawn, self.hovered = "opening", False, False
+        self.state, self.drawn = "opening", False
+        # the pointer that clicked the island is on the card already: no motion event comes
+        # until it moves, so count it as hovering now
+        self.hovered = inside(self.card, cur["x"] - cur["mon_x"], cur.get("y", 0) - cur.get("mon_y", 0))
         self.last_change = time.monotonic()
         self.wp, self.hp, self.cp = 0.0, 0.0, [0.0] * 4
         self.apply()
@@ -492,18 +495,21 @@ class Island(Gtk.Window):
         cr.set_operator(cairo.OPERATOR_OVER)
         x, y, w, h = self.rect
         grow = clamp01((h - BAR_HEIGHT) / (CARD_H - BAR_HEIGHT))
-        r = lerp(BAR_HEIGHT / 2, CARD_RADIUS, grow)
+        # top corners keep the island's radius so the island under us never peeks out;
+        # only the bottom corners round out as the card drops
+        r = BAR_HEIGHT / 2
+        rb = lerp(BAR_HEIGHT / 2, CARD_RADIUS, grow)
 
         # soft drop shadow: stacked, growing, faint rounded rects
         if SHADOW and grow > 0:
             layers = 12
             for i in range(layers, 0, -1):
                 s_ = i * 2.0
-                rounded(cr, x - s_, y - s_ * 0.6 + 6 * grow, w + 2 * s_, h + 2 * s_, r + s_)
+                rounded(cr, x - s_, y - s_ * 0.6 + 6 * grow, w + 2 * s_, h + 2 * s_, r + s_, rb + s_)
                 cr.set_source_rgba(0, 0, 0, SHADOW * grow / layers)
                 cr.fill()
 
-        rounded(cr, x + 0.5, y + 0.5, w - 1, h - 1, r)
+        rounded(cr, x + 0.5, y + 0.5, w - 1, h - 1, r, rb)
         cr.set_source_rgb(0, 0, 0); cr.fill_preserve()
         cr.save(); cr.clip()
         glow = self.cover.glow
@@ -516,17 +522,25 @@ class Island(Gtk.Window):
         cr.restore()
 
         # border, lit from the top
-        rounded(cr, x + 0.5, y + 0.5, w - 1, h - 1, r)
+        rounded(cr, x + 0.5, y + 0.5, w - 1, h - 1, r, rb)
         edge = cairo.LinearGradient(0, y, 0, y + h)
         edge.add_color_stop_rgba(0, 1, 1, 1, 0.06 + 0.12 * grow)
         edge.add_color_stop_rgba(min(1.0, BAR_HEIGHT / max(h, 1)), *BORDER, 1)
         edge.add_color_stop_rgba(1, *BORDER, 1)
         cr.set_source(edge); cr.set_line_width(1); cr.stroke()
 
-        rounded(cr, x + 1, y + 1, w - 2, h - 2, r)   # children only inside the shape
+        rounded(cr, x + 1, y + 1, w - 2, h - 2, r, rb)   # children only inside the shape
         cr.clip()
         self.propagate_draw(self.get_child(), cr)
         return True
+
+    def on_leave(self, _w, e):
+        # ignore crossings to child widgets and to surfaces stacked over the card (a
+        # tooltip, a notification): only leaving from outside the card counts
+        if e.detail == Gdk.NotifyType.INFERIOR or inside(self.card, e.x, e.y):
+            return
+        if self.state == "open" and not self.away_timer:
+            self.away_timer = GLib.timeout_add(AWAY_CLOSE_MS, self.away_close)
 
     def on_motion(self, _w, e):
         if inside(self.card, e.x, e.y):
