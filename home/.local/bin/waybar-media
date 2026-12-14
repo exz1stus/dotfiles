@@ -1,37 +1,35 @@
 #!/usr/bin/env bash
-# MPRIS media helper for waybar (Spotify, Chromium/YouTube, Firefox, mpv, ...).
+# MPRIS media helper for waybar (Spotify, browsers: YouTube / YT Music / Spotify web /
+# SoundCloud / Twitch, mpv, ...).
 #
 #   waybar-media info            -> follow the most recently active player, print waybar JSON
+#   waybar-media icon            -> path of the source icon (site favicon / app icon), for the image module
 #   waybar-media button prev|toggle|next
 #                                -> follow playback state, print a button icon (empty = hidden)
 #   waybar-media prev|play-pause|next|raise
 #                                -> act on the player shown in the bar
 #
-# "info" stores the shown player in $XDG_RUNTIME_DIR so every control targets
-# the same player as the bar, not whichever one playerctl happens to list first.
+# State lives in $XDG_RUNTIME_DIR/waybar-media/: "player" (instance shown, so controls
+# target the same player as the bar) and "icon" (image module path).
+# Site favicons come from the browser's own Favicons database (no network).
 set -u
-STATE="${XDG_RUNTIME_DIR:-/tmp}/waybar-media-player"
-FMT=$'{{playerInstance}}\t{{playerName}}\t{{status}}\t{{artist}}\t{{title}}\t{{album}}'
+RUN="${XDG_RUNTIME_DIR:-/tmp}/waybar-media"; mkdir -p "$RUN"
+CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/waybar-media"
+STATE="$RUN/player"
+US=$'\x1f'   # field separator: tabs are whitespace to read(), so empty fields would collapse
+FMT="{{playerInstance}}${US}{{playerName}}${US}{{status}}${US}{{artist}}${US}{{title}}${US}{{album}}${US}{{position}}${US}{{mpris:length}}"
 MAXLEN=40
+SIGNAL=8          # must match "signal" of image#media in the waybar config
+GRACE=1.2        # seconds a player may look stopped/empty before the island hides (track skips)
 
 current() {
   local p; p=$(cat "$STATE" 2>/dev/null)
   # fall back to a playing player, then any player
   if [[ -z $p ]] || ! playerctl -p "$p" status &>/dev/null; then
     p=$(playerctl -a metadata --format '{{status}} {{playerInstance}}' 2>/dev/null \
-        | sort -r -k1,1 | awk '$1=="Playing"{print $2; exit} {f=f?f:$2} END{if(f)print f}')
+        | awk '$1=="Playing"{print $2; exit} {f=f?f:$2} END{if(f)print f}')
   fi
   printf '%s' "$p"
-}
-
-icon_for() {
-  case ${1,,} in
-    spotify*)                          echo "󰓇" ;;
-    chromium*|chrome*|brave*|vivaldi*) echo "󰊯" ;;
-    firefox*|librewolf*|zen*)          echo "󰈹" ;;
-    mpv*|vlc*|celluloid*)              echo "󰕧" ;;
-    *)                                 echo "󰎆" ;;
-  esac
 }
 
 pango() { # quoted replacements: bash 5.2 treats a bare & there as "the match"
@@ -39,45 +37,174 @@ pango() { # quoted replacements: bash 5.2 treats a bare & there as "the match"
   s=${s//&/"$amp"}; s=${s//</"$lt"}; printf '%s' "${s//>/"$gt"}"
 }
 
-emit_info() { # instance name status artist title album
-  local inst=$1 name=$2 status=$3 artist=$4 title=$5 album=$6
+mmss() { local s=$(( ${1:-0} / 1000000 )); printf '%d:%02d' $((s / 60)) $((s % 60)); }
+
+is_browser() { [[ ${1,,} =~ ^(chromium|chrome|google-chrome|brave|vivaldi|firefox|librewolf|zen) ]]; }
+
+# --- source detection: "host<TAB>label" for a browser track --------------------------
+site_for() { # title artist
+  local title=$1 t host="" label=""
+  # the browser window whose (active tab) title mentions the track
+  t=$(hyprctl clients -j 2>/dev/null | jq -r --arg t "$title" \
+      '.[] | select(.class|test("chrom|brave|vivaldi|firefox|librewolf|zen";"i"))
+           | .title | select(contains($t))' | head -1)
+  case $t in
+    *" - YouTube Music"*) host=music.youtube.com label="YouTube Music" ;;
+    *" - YouTube"*)       host=www.youtube.com   label="YouTube" ;;
+    *SoundCloud*)         host=soundcloud.com    label="SoundCloud" ;;
+    *Twitch*)             host=www.twitch.tv     label="Twitch" ;;
+    *" • "*)              host=open.spotify.com  label="Spotify" ;;
+  esac
+  # tab in the background: Chrome's session file stores each tab's URL just before its
+  # (UTF-16) title and is rewritten within seconds; history is the last resort.
+  local prof; prof=$(chrome_profile)
+  if [[ -z $host && -n $prof ]]; then
+    local sess; sess=$(ls -t "$prof"/Sessions/Session_* 2>/dev/null | head -1)
+    [[ -n $sess ]] && host=$(python3 -I -c '
+import re, sys
+d = open(sys.argv[1], "rb").read(); t = sys.argv[2].encode("utf-16-le")
+i = d.rfind(t)
+if i > 0:
+    u = re.findall(rb"https?://([\w.-]+)", d[max(0, i - 4000):i])
+    if u: print(u[-1].decode())' "$sess" "$title" 2>/dev/null)
+  fi
+  if [[ -z $host && -n $prof ]]; then
+    local q=${title//\'/\'\'}
+    host=$(sqlite3 "file:$prof/History?immutable=1" \
+      "select url from urls where instr(title, '$q') order by last_visit_time desc limit 1" 2>/dev/null \
+      | sed -E 's#^[a-z]+://([^/]+).*#\1#')
+  fi
+  if [[ -z $label ]]; then
+    case $host in
+      music.youtube.com) label="YouTube Music" ;; *youtube.com) label="YouTube" ;;
+      open.spotify.com) label="Spotify" ;; *soundcloud.com) label="SoundCloud" ;;
+      "") ;; *) label=${host#www.} ;;
+    esac
+  fi
+  printf '%s%s%s' "$host" "$US" "$label"
+}
+
+chrome_profile() {
+  local d
+  for d in google-chrome chromium BraveSoftware/Brave-Browser vivaldi; do
+    [[ -f $HOME/.config/$d/Default/Favicons ]] && { printf '%s' "$HOME/.config/$d/Default"; return; }
+  done
+}
+
+favicon() { # host -> cached png path (empty if unknown)
+  local host=$1 out="$CACHE/favicon-$1.png" prof
+  [[ -z $host ]] && return
+  if [[ ! -s $out ]] && prof=$(chrome_profile) && [[ -n $prof ]]; then
+    mkdir -p "$CACHE"
+    sqlite3 "file:$prof/Favicons?immutable=1" \
+      "select writefile('$out.tmp', b.image_data) from icon_mapping m
+         join favicon_bitmaps b on b.icon_id = m.icon_id
+        where m.page_url like 'https://$host/%' order by b.width desc limit 1" >/dev/null 2>&1
+    [[ -s $out.tmp ]] && mv -f "$out.tmp" "$out"; rm -f "$out.tmp"
+  fi
+  [[ -s $out ]] && printf '%s' "$out"
+}
+
+app_icon() { # player name -> icon file from the icon theme
+  local n=${1,,} f
+  for f in /usr/share/icons/Papirus*/24x24/apps/"$n".svg /usr/share/icons/hicolor/*/apps/"$n".png \
+           /usr/share/pixmaps/"$n".png /usr/share/icons/Adwaita/scalable/mimetypes/audio-x-generic.svg; do
+    [[ -f $f ]] && { printf '%s' "$f"; return; }
+  done
+}
+
+set_icon() { # path -> image module (only signals waybar when it changes)
+  [[ $(cat "$RUN/icon" 2>/dev/null) == "$1" ]] && return
+  printf '%s' "$1" > "$RUN/icon.tmp" && mv -f "$RUN/icon.tmp" "$RUN/icon"
+  pkill -RTMIN+$SIGNAL -x waybar
+}
+
+# --- the island text + tooltip -------------------------------------------------------
+LASTKEY="" SRC_LABEL="" LASTTRY=0
+emit_info() { # instance name status artist title album position length
+  local inst=$1 name=$2 status=$3 artist=$4 title=$5 album=$6 pos=${7:-0} len=${8:-0}
   if [[ -z $inst || $status == Stopped || -z $title$artist ]]; then
-    : > "$STATE"; echo '{"text":"","class":"stopped"}'; return
+    : > "$STATE"; set_icon ""; LASTKEY=""
+    echo '{"text":"","class":"stopped"}'; return
   fi
   printf '%s' "$inst" > "$STATE"
+
+  # source/icon: worked out when the track changes, not on every position tick. A browser
+  # tab's title lags a fresh video by a moment, so an unknown site is retried every 3 s.
+  local key="$inst|$title|$artist"
+  if [[ $key != "$LASTKEY" ]] || { [[ -z $SRC_LABEL ]] && (( SECONDS - LASTTRY >= 3 )); }; then
+    local icon="" host=""
+    LASTKEY=$key; SRC_LABEL=""; LASTTRY=$SECONDS
+    if is_browser "$name"; then
+      IFS=$US read -r host SRC_LABEL < <(site_for "$title" "$artist")
+      icon=$(favicon "$host")
+    else
+      SRC_LABEL=${name^}
+    fi
+    [[ -z $icon ]] && icon=$(app_icon "$name")
+    set_icon "$icon"
+  fi
+
   local line=$title
   [[ -n $artist ]] && line="$artist — $title"
   (( ${#line} > MAXLEN )) && line="${line:0:MAXLEN-1}…"
+
   local tip="<b>$(pango "$title")</b>"
   [[ -n $artist ]] && tip+=$'\n'"$(pango "$artist")"
   [[ -n $album  ]] && tip+=$'\n'"<i>$(pango "$album")</i>"
-  tip+=$'\n\n'"<small>${name} · ${status,,}   click: play/pause · right: focus app</small>"
-  jq -cn --arg t "<span size='large' rise='-1pt'>$(icon_for "$name")</span>  $(pango "$line")" --arg tip "$tip" --arg c "${status,,}" \
+  if (( len > 0 )); then
+    local w=20 done=$(( pos * 20 / len )); (( done > w )) && done=$w
+    local bar; printf -v bar '%*s' "$done" ''; bar=${bar// /━}
+    local rest; printf -v rest '%*s' $(( w - done )) ''; rest=${rest// /─}
+    tip+=$'\n\n'"<tt>$(mmss "$pos") ${bar}<span alpha='35%'>${rest}</span> $(mmss "$len")</tt>"
+  fi
+  local src=${SRC_LABEL:-${name^}}; is_browser "$name" && [[ $src != "${name^}" ]] && src+=" · ${name^}"
+  tip+=$'\n'"<small>$(pango "$src") · ${status,,}</small>"
+  tip+=$'\n'"<small><span alpha='55%'>click: player panel · middle: play/pause · right: go to app · scroll: skip</span></small>"
+
+  jq -cn --arg t "$(pango "$line")" --arg tip "$tip" --arg c "${status,,}" \
     '{text:$t, tooltip:$tip, class:$c, alt:$c}'
 }
 
-# When the followed player quits, playerctl prints a blank line; show any other player instead.
-fallback() {
-  local p; : > "$STATE"; p=$(current)
-  if [[ -n $p ]]; then IFS=$'\t' read -r a b c d e f < <(playerctl -p "$p" metadata --format "$FMT" 2>/dev/null)
-    emit_info "${a:-}" "${b:-}" "${c:-}" "${d:-}" "${e:-}" "${f:-}"
-  else emit_info "" "" "" "" "" ""; fi
+read_player() { playerctl -p "$1" metadata --format "$FMT" 2>/dev/null; }
+
+# Show the current player; if there is nothing (or it looks stopped/empty, as browsers do
+# for a moment while skipping), wait GRACE and look again before hiding the island.
+refresh() {
+  local p row
+  for attempt in 1 2; do
+    p=$(current)
+    if [[ -n $p ]] && row=$(read_player "$p") && [[ -n $row ]]; then
+      IFS=$US read -r a b c d e f g h <<<"$row"
+      if [[ $c != Stopped && -n $e$d ]]; then emit_info "$a" "$b" "$c" "$d" "$e" "$f" "$g" "$h"; return; fi
+    fi
+    (( attempt == 1 )) && sleep "$GRACE"
+  done
+  emit_info "" "" "" "" "" "" "" ""
 }
 
 case "${1:-}" in
   info)
-    fallback
+    : > "$STATE"; refresh
     playerctl -a -F metadata --format "$FMT" 2>/dev/null |
-      while IFS=$'\t' read -r inst name status artist title album; do
-        # ignore paused players reporting changes while another one is playing
+      while IFS=$US read -r inst name status artist title album pos len; do
         shown=$(cat "$STATE" 2>/dev/null)
+        # another player's update while the shown one is playing: ignore unless it starts playing
         if [[ -n $shown && $inst != "$shown" && $status != Playing ]] \
            && [[ $(playerctl -p "$shown" status 2>/dev/null) == Playing ]]; then continue; fi
-        if [[ -z $inst ]]; then fallback; else emit_info "$inst" "$name" "$status" "$artist" "$title" "$album"; fi
+        if [[ -z $inst || $status == Stopped || -z $title$artist ]]; then refresh
+        else emit_info "$inst" "$name" "$status" "$artist" "$title" "$album" "$pos" "$len"; fi
       done ;;
+  icon)
+    cat "$RUN/icon" 2>/dev/null; echo ;;
   button)
     show() {
-      local st; st=$(playerctl -p "$(current)" status 2>/dev/null)
+      local st
+      for attempt in 1 2; do
+        st=$(playerctl -p "$(current)" status 2>/dev/null)
+        [[ -n $st && $st != Stopped ]] && break
+        (( attempt == 1 )) && sleep "$GRACE"
+      done
       if [[ -z $st || $st == Stopped ]]; then echo; return; fi
       case $1 in prev) echo "󰒮" ;; next) echo "󰒭" ;;
                  toggle) [[ $st == Playing ]] && echo "󰏤" || echo "󰐊" ;; esac
@@ -88,8 +215,9 @@ case "${1:-}" in
   next)       playerctl -p "$(current)" next ;;
   play-pause) playerctl -p "$(current)" play-pause ;;
   raise)      p=$(current); p=${p%%.*}
+              [[ $p == chromium ]] && p=chrom   # Chrome reports itself as "chromium"
               hyprctl clients -j | jq -r --arg p "${p,,}" \
                 '.[] | select((.class|ascii_downcase|contains($p))) | .address' | head -1 |
                 xargs -r -I{} hyprctl dispatch "hl.dsp.focus({ window = \"address:{}\" })" >/dev/null ;;
-  *) sed -n '2,10p' "$0"; exit 1 ;;
+  *) sed -n '2,12p' "$0"; exit 1 ;;
 esac
