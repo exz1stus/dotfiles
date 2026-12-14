@@ -38,7 +38,7 @@ if pacman -Q noctalia &>/dev/null; then
 fi
 
 say "4/8  Linking dotfiles with stow (old files -> $BACKUP)"
-mkdir -p "$HOME/.local/bin" "$HOME/.config" "$HOME/Pictures/Screenshots" "$HOME/Pictures/Wallpapers"
+mkdir -p "$HOME/.claude" "$HOME/.local/bin" "$HOME/.config" "$HOME/Pictures/Screenshots" "$HOME/Pictures/Wallpapers"
 cd "$DOT/home"
 # move away anything that is in the way and not already our symlink
 while IFS= read -r item; do
@@ -50,7 +50,8 @@ while IFS= read -r item; do
     echo "   backed up ~/${item#./}"
   fi
 done < <(find . -mindepth 2 -maxdepth 2 \( -path './.config/*' -o -path './.local/*' \) ! -path './.local/bin' ; \
-         find ./.local/bin -mindepth 1 -maxdepth 1)
+         find ./.local/bin -mindepth 1 -maxdepth 1 ; \
+         find ./.claude -mindepth 1 -maxdepth 1)
 cd "$DOT"
 stow --restow --target="$HOME" home
 

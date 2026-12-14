@@ -5,5 +5,9 @@ home/.config/fish/fish_variables
 home/.config/gtk-3.0/bookmarks
 home/.config/kitty/themes/
 
-# Claude Code scratch (worktrees)
-.claude/
+# Claude Code scratch (worktrees) - repo root only
+/.claude/
+
+# ~/.claude holds credentials and history: track only the global instructions
+home/.claude/*
+!home/.claude/CLAUDE.md
