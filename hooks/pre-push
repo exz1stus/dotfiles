@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Keep the README keybind tables in sync with hypr/actions/*.lua + keymap.json.
+# Enabled by install.sh (git config core.hooksPath hooks). Skip once: git push --no-verify
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+
+command -v lua >/dev/null || { echo "pre-push: lua not found, README keybinds not checked" >&2; exit 0; }
+scripts/gen-keybinds.lua --check 2>/dev/null && exit 0
+
+if ! git diff --quiet HEAD -- README.md; then
+  echo "pre-push: README.md keybinds are out of date, and README.md has uncommitted edits." >&2
+  echo "          Commit or discard them, then push again (the hook will regenerate)." >&2
+  exit 1
+fi
+scripts/gen-keybinds.lua
+git commit --quiet --only README.md -m "README: regenerate keybinds"
+echo "pre-push: README keybinds were out of date; committed the update ($(git rev-parse --short HEAD))." >&2
+echo "          Run git push again to include it." >&2
+exit 1

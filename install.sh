@@ -53,6 +53,7 @@ done < <(find . -mindepth 2 -maxdepth 2 \( -path './.config/*' -o -path './.loca
          find ./.local/bin -mindepth 1 -maxdepth 1)
 cd "$DOT"
 stow --restow --target="$HOME" home
+git -C "$DOT" config core.hooksPath hooks   # pre-push: regenerate README keybinds
 
 say "5/7  GTK / icon / cursor theme, English locale"
 "$DOT/scripts/gsettings.sh"
