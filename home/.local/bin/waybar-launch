@@ -25,7 +25,9 @@ for _ in $(seq 30); do pgrep -x waybar >/dev/null || break; sleep 0.1; done
 setsid -f uwsm app -- waybar -c "$DIR/$cur/config.jsonc" -s "$DIR/$cur/style.css" >/dev/null 2>&1
 # resident media-island popup (clicking the media island toggles it); restart it with the
 # bar so code changes apply
-pkill -f 'waybar-media-popup --daemon'
+pid=$(cat "${XDG_RUNTIME_DIR:-/tmp}/waybar-media/popup.pid" 2>/dev/null)
+[[ -n $pid ]] && grep -qa waybar-media-popup "/proc/$pid/cmdline" 2>/dev/null && kill "$pid"
+for _ in $(seq 20); do [[ -e /proc/${pid:-0} ]] || break; sleep 0.05; done
 [[ -x $HOME/.local/bin/waybar-media-popup ]] && setsid -f "$HOME/.local/bin/waybar-media-popup" --daemon >/dev/null 2>&1
 [[ -n ${1:-} ]] && notify-send -t 1500 -a Waybar "Waybar" "Preset: $cur"
 exit 0
