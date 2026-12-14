@@ -42,7 +42,7 @@ COVER = CARD_H - 2 * PAD - 26   # square cover; the progress row sits under it
 COVER_RADIUS = 14
 # opening, in two steps: the pill stretches sideways, then drops down; the content
 # arrives last, group by group (cover, text, controls, progress)
-H_MS, V_DELAY_MS, V_MS = 240, 130, 320
+H_MS, V_DELAY_MS, V_MS = 230, 120, 310
 CONTENT_DELAY_MS, CONTENT_STAGGER_MS, CONTENT_FADE_MS = 250, 40, 180
 CONTENT_RISE = 10                    # px the content floats up while fading in
 SPRING_H, SPRING_V = 0.74, 0.64      # damping: 1 = no bounce, lower = bouncier

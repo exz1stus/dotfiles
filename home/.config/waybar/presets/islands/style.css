@@ -2,7 +2,7 @@
 
 * {
   font-family: "JetBrainsMono Nerd Font", sans-serif;
-  font-size: 13px;
+  font-size: 15px;
   font-weight: bold;
   min-height: 0;
   border: none;
@@ -32,7 +32,7 @@ window#waybar.empty #window { background: transparent; border-color: transparent
 }
 
 #custom-launcher { font-size: 18px; color: @sapphire; padding-right: 4px; }
-#window          { color: @subtext0; padding: 0 14px; }
+#window          { color: @subtext0; padding: 0 8px; }
 #clock           { color: @text; }
 #mpris           { color: @green; }
 
