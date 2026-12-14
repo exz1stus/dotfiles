@@ -24,7 +24,7 @@ tooltip {
 tooltip label { color: @text; }
 
 /* every module is a pill */
-#custom-launcher, #workspaces, #window, #clock, #mpris, #tray, #pulseaudio,
+#custom-launcher, #workspaces, #window, #clock, #mpris, #tray, #language, #pulseaudio,
 #backlight, #network, #bluetooth, #power-profiles-daemon, #battery,
 #custom-notification, #custom-power {
   background: @surface0;
@@ -52,6 +52,7 @@ window#waybar.empty #window { background: transparent; }
 #window   { color: @subtext0; }
 #clock    { color: @lavender; }
 #mpris    { color: @green; }
+#language            { color: @lavender; }
 #pulseaudio          { color: @peach; }
 #pulseaudio.mic      { color: @pink; }
 #pulseaudio.muted, #pulseaudio.source-muted { color: @overlay0; }

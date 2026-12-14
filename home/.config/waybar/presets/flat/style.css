@@ -14,7 +14,7 @@ tooltip { background: @base; border: 1px solid @surface1; border-radius: 6px; }
 tooltip label { color: @text; }
 
 #custom-launcher, #window, #clock, #tray, #idle_inhibitor, #custom-notification, #cpu, #memory,
-#temperature, #backlight, #pulseaudio, #bluetooth, #network, #battery, #custom-power {
+#temperature, #backlight, #language, #pulseaudio, #bluetooth, #network, #battery, #custom-power {
   background: @surface0;
   border-radius: 5px;
   margin: 4px 3px;
@@ -42,6 +42,7 @@ window#waybar.empty #window { background: transparent; }
 #temperature { color: @maroon; }
 #temperature.critical, #cpu.critical, #memory.critical { background: @red; color: @crust; }
 #backlight   { color: @yellow; }
+#language    { color: @lavender; }
 #pulseaudio  { color: @pink; }
 #pulseaudio.mic { color: @flamingo; }
 #pulseaudio.muted, #pulseaudio.source-muted { color: @overlay0; }

@@ -5,7 +5,7 @@
 
   "modules-left":   ["custom/launcher", "hyprland/workspaces"],
   "modules-center": ["clock"],
-  "modules-right":  ["tray", "group/hardware", "pulseaudio", "pulseaudio#mic", "backlight",
+  "modules-right":  ["tray", "group/hardware", "hyprland/language", "pulseaudio", "pulseaudio#mic", "backlight",
                      "network", "bluetooth", "battery", "custom/notification", "custom/power"],
 
   "hyprland/workspaces": { "format": "{icon}",
@@ -32,5 +32,7 @@
                    "format-charging": "󰂄\n{capacity}", "format-plugged": "󰚥\n{capacity}",
                    "format-icons": ["󰂎", "󰁺", "󰁻", "󰁼", "󰁽", "󰁾", "󰁿", "󰂀", "󰂁", "󰂂", "󰁹"],
                    "justify": "center", "tooltip-format": "{timeTo}  ({power:.1f} W)" },
+  "hyprland/language": { "format": "󰌌\n{short}", "justify": "center", "tooltip-format": "{long}",
+                         "on-click": "hyprctl switchxkblayout current next" },
   "tray": { "icon-size": 16, "spacing": 10 }
 }

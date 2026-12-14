@@ -13,7 +13,7 @@ window#waybar { background: alpha(@base, 0.92); color: @text; border-right: 1px 
 tooltip { background: @base; border: 1px solid @mauve; border-radius: 8px; }
 tooltip label { color: @text; }
 
-#custom-launcher, #clock, #tray, #custom-hardware, #cpu, #memory, #temperature, #pulseaudio,
+#custom-launcher, #clock, #tray, #custom-hardware, #cpu, #memory, #temperature, #language, #pulseaudio,
 #backlight, #network, #bluetooth, #battery, #custom-notification, #custom-power {
   padding: 6px 0;
   margin: 0 5px;
@@ -33,6 +33,7 @@ tooltip label { color: @text; }
 #cpu         { color: @peach; }
 #memory      { color: @yellow; }
 #temperature { color: @maroon; }
+#language   { color: @lavender; }
 #pulseaudio  { color: @pink; }
 #pulseaudio.mic { color: @flamingo; }
 #pulseaudio.muted, #pulseaudio.source-muted, #network.disconnected,

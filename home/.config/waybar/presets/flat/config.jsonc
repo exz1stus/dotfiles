@@ -7,7 +7,7 @@
   "modules-left":   ["custom/launcher", "hyprland/workspaces", "hyprland/window"],
   "modules-center": ["clock"],
   "modules-right":  ["tray", "idle_inhibitor", "custom/notification", "cpu", "memory", "temperature",
-                     "backlight", "pulseaudio", "pulseaudio#mic", "bluetooth", "network", "battery", "custom/power"],
+                     "backlight", "hyprland/language", "pulseaudio", "pulseaudio#mic", "bluetooth", "network", "battery", "custom/power"],
 
   "hyprland/workspaces": { "format": "{name}", "persistent-workspaces": { "DP-1": [1, 2, 3, 4, 5], "eDP-1": [6, 7, 8] } },
   "clock": { "format": "{:%a %d %b  %H:%M}" }

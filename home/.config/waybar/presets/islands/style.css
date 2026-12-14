@@ -25,7 +25,7 @@ window#waybar.empty #window { background: transparent; border-color: transparent
 
 /* modules inside islands */
 #custom-launcher, #workspaces, #window, #clock, #mpris, #custom-hardware,
-#cpu, #memory, #temperature, #pulseaudio, #backlight, #network, #bluetooth,
+#cpu, #memory, #temperature, #language, #pulseaudio, #backlight, #network, #bluetooth,
 #power-profiles-daemon, #battery, #tray, #idle_inhibitor, #custom-notification, #custom-power {
   padding: 0 8px;
   color: @blue;

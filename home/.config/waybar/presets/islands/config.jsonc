@@ -11,7 +11,7 @@
 
   "group/start":   { "orientation": "inherit", "modules": ["custom/launcher", "hyprland/workspaces"] },
   "group/time":    { "orientation": "inherit", "modules": ["clock", "mpris"] },
-  "group/media":   { "orientation": "inherit", "modules": ["pulseaudio", "pulseaudio#mic", "backlight"] },
+  "group/media":   { "orientation": "inherit", "modules": ["hyprland/language", "pulseaudio", "pulseaudio#mic", "backlight"] },
   "group/connect": { "orientation": "inherit", "modules": ["network", "bluetooth", "power-profiles-daemon", "battery"] },
   "group/system":  { "orientation": "inherit", "modules": ["tray", "idle_inhibitor", "custom/notification", "custom/power"] },
 

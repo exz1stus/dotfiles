@@ -22,6 +22,7 @@ New app config:  `mv ~/.config/foo ~/.dotfiles/home/.config/ && cd ~/.dotfiles &
 | Network          | nm-applet (tray), networkmanager_dmenu, nm-connection-editor | `networkmanager-dmenu/` |
 | Bluetooth        | blueman                           | —                              |
 | Sound            | pipewire + wireplumber, pavucontrol | —                            |
+| Keyboard layout  | us + ua, Alt+Shift toggles (xkeyboard-config) | `hypr/conf/input.lua`; `hyprland/language` in every waybar preset |
 | Clipboard        | cliphist                          | —                              |
 | Screenshots      | hyprshot                          | → `~/Pictures/Screenshots`     |
 | Polkit           | hyprpolkitagent (user service)    | —                              |
