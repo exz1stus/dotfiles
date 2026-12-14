@@ -1,6 +1,5 @@
 accountsservice
 adw-gtk-theme
-alacritty
 alsa-firmware
 alsa-plugins
 alsa-utils
@@ -67,6 +66,7 @@ ffmpegthumbnailer
 firefox
 fsarchiver
 git
+github-cli
 glances
 gnome-calculator
 gnome-text-editor
@@ -147,14 +147,18 @@ nvidia-prime
 nvidia-settings
 nvidia-utils
 nwg-look
+obsidian
 opencl-nvidia
 openssh
 os-prober
 pacman-contrib
 papirus-icon-theme
+paru
 pavucontrol
 perl
+photocraft
 pipewire-alsa
+pipewire-jack
 pipewire-pulse
 pkgfile
 playerctl
@@ -166,11 +170,13 @@ pv
 python
 python-defusedxml
 python-packaging
+qpwgraph
 qt5-wayland
 qt6-wayland
 qt6ct
 qview
 realtime-privileges
+reaper
 rebuild-detector
 reflector
 ripgrep
@@ -183,6 +189,7 @@ slurp
 smartmontools
 snapper
 sof-firmware
+steam
 stow
 sudo
 swash
@@ -190,6 +197,7 @@ swaync
 swayosd
 switcheroo-control
 sysfsutils
+telegram-desktop
 texinfo
 ttf-bitstream-vera
 ttf-dejavu

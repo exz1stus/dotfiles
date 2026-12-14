@@ -27,6 +27,11 @@ New app config:  `mv ~/.config/foo ~/.dotfiles/home/.config/ && cd ~/.dotfiles &
 | Clipboard        | cliphist                          | —                              |
 | Screenshots      | hyprshot                          | → `~/Pictures/Screenshots`     |
 | Polkit           | hyprpolkitagent (user service)    | —                              |
+| Shell            | fish (login shell via `scripts/shell.sh`) | `fish/`                        |
+| Qt theme         | qt6ct (`QT_QPA_PLATFORMTHEME`)    | `qt6ct/`                       |
+| System monitor   | btop                              | `btop/`                        |
+| Default apps     | —                                 | `mimeapps.list`                |
+| Git              | git, github-cli                   | `~/.gitconfig`                 |
 | Package lists    | pacman hook `zz-dotfiles-pkglist` (`scripts/pkglist-hook.sh`) | `packages/pacman.txt`, `aur.txt` — rewritten after every pacman run; commit them yourself |
 
 ## Keybinds and actions (SUPER = Windows key)

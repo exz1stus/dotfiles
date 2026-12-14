@@ -45,3 +45,4 @@ qt6ct
 # --- dotfiles ---
 stow
 git
+fish

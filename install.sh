@@ -51,14 +51,16 @@ while IFS= read -r item; do
   fi
 done < <(find . -mindepth 2 -maxdepth 2 \( -path './.config/*' -o -path './.local/*' \) ! -path './.local/bin' ; \
          find ./.local/bin -mindepth 1 -maxdepth 1 ; \
-         find ./.claude -mindepth 1 -maxdepth 1)
+         find ./.claude -mindepth 1 -maxdepth 1 ; \
+         find . -mindepth 1 -maxdepth 1 -type f)
 cd "$DOT"
 stow --restow --target="$HOME" home
 git -C "$DOT" config core.hooksPath hooks   # pre-push: regenerate README keybinds
 
-say "5/8  GTK / icon / cursor theme, English locale"
+say "5/8  GTK / icon / cursor theme, English locale, fish login shell"
 "$DOT/scripts/gsettings.sh"
 "$DOT/scripts/locale.sh"
+"$DOT/scripts/shell.sh"
 
 say "6/8  Pro-audio (PipeWire JACK, realtime group, REAPER)"
 "$DOT/scripts/audio.sh"
