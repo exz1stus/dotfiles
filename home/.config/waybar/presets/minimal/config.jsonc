@@ -18,7 +18,7 @@
   "modules-right":  ["group/status"],
   // Wi-Fi + Bluetooth live in the tray (nm-applet, blueman): click them for full menus.
   "group/status": { "orientation": "inherit",
-                    "modules": ["tray", "pulseaudio", "battery", "custom/notification"] },
+                    "modules": ["tray", "hyprland/language", "pulseaudio", "battery", "custom/notification"] },
 
   // Media island: any MPRIS player (Spotify app/web, YouTube, YT Music, SoundCloud, mpv...).
   // Site favicon / app icon + track; hidden while nothing plays. Click expands the island
@@ -95,5 +95,7 @@
       "dnd-inhibited-notification": "󰂛", "dnd-inhibited-none": "󰂛"
     }
   },
+  "hyprland/language": { "format": "{short}", "tooltip-format": "{long}",
+                         "on-click": "hyprctl switchxkblayout current next" },
   "tray": { "icon-size": 18, "spacing": 12 }
 }

@@ -44,10 +44,10 @@ tooltip label { color: #e6e6e6; padding: 4px; font-family: "JetBrainsMono Nerd F
 #clock { padding: 0 18px; color: #ffffff; font-weight: 700; }
 
 #status { padding: 0 6px; }
-#tray, #pulseaudio, #battery, #custom-notification { padding: 0 10px; color: #d0d0d0; }
+#tray, #language, #pulseaudio, #battery, #custom-notification { padding: 0 10px; color: #d0d0d0; }
 #tray { padding-left: 12px; }
 #custom-notification { padding-right: 12px; }
-#pulseaudio:hover, #battery:hover, #custom-notification:hover { color: #ffffff; }
+#language:hover, #pulseaudio:hover, #battery:hover, #custom-notification:hover { color: #ffffff; }
 
 #pulseaudio.muted                { color: #555555; }
 #battery.charging                { color: #ffffff; }
