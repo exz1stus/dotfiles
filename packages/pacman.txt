@@ -3,12 +3,14 @@ adw-gtk-theme
 alsa-firmware
 alsa-plugins
 alsa-utils
+ark
 awesome-terminal-fonts
 awww
 base
 base-devel
 bash-completion
 bind
+blender
 blueman
 bluez
 bluez-hid2hci
@@ -213,6 +215,7 @@ usb_modeswitch
 usbutils
 uwsm
 vim
+vlc
 vlc-plugins-all
 vpl-gpu-rt
 vulkan-icd-loader
