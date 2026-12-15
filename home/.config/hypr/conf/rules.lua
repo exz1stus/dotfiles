@@ -14,6 +14,14 @@ hl.window_rule({
     no_focus = true,
 })
 
+-- Chrome runs on XWayland (chrome-flags.conf), so its tooltips and menus are untitled
+-- floating X11 windows with a transparent margin; shadow/blur would draw a box around it
+hl.window_rule({
+    name  = "chrome-popups-clean",
+    match = { class = "^([Gg]oogle-chrome|[Cc]hromium)$", title = "^$", xwayland = true, float = true },
+    no_shadow = true, no_blur = true,
+})
+
 -- Small utility windows float, centered
 local floaters = "^(org.pulseaudio.pavucontrol|pavucontrol|blueman-manager|.blueman-manager-wrapped|nm-connection-editor"
               .. "|org.gnome.Calculator|gnome-calculator|qt6ct|nwg-look|xdg-desktop-portal-gtk|hyprland-share-picker"
