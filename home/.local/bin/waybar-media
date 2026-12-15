@@ -116,13 +116,17 @@ app_icon() { # player name -> icon file from the icon theme
 
 set_icon() { # path -> image module (only signals waybar when it changes)
   [[ $(cat "$RUN/icon" 2>/dev/null) == "$1" ]] && return
-  printf '%s' "$1" > "$RUN/icon.tmp" && mv -f "$RUN/icon.tmp" "$RUN/icon"
+  printf '%s' "$1" > "$RUN/icon.$$" && mv -f "$RUN/icon.$$" "$RUN/icon"
   pkill -RTMIN+$SIGNAL -x waybar
 }
 
 # --- the island text + tooltip -------------------------------------------------------
 LASTKEY="" SRC_LABEL="" LASTTRY=0 SHOWN_STATUS="" SHOWN_TRACK=""
+# last site found for a browser player, shared by every bar's copy of this script
+IFS=$US read -r SITE_INST SITE_LABEL SITE_ICON 2>/dev/null < "$RUN/site" || SITE_INST="" SITE_LABEL="" SITE_ICON=""
 HOLD_US=1500000   # a playing track briefly replaced by a non-playing one is held this long
+SETTLE_US=300000  # a new track is shown once its metadata stops changing for this long
+GRACE_US=1200000  # a stopped / empty player is hidden only after this long
 emit_info() { # instance name status artist title album position length
   local inst=$1 name=$2 status=$3 artist=$4 title=$5 album=$6 pos=${7:-0} len=${8:-0}
   if [[ -z $inst || $status == Stopped || -z $title$artist ]]; then
@@ -141,6 +145,14 @@ emit_info() { # instance name status artist title album position length
     if is_browser "$name"; then
       IFS=$US read -r host SRC_LABEL < <(site_for "$title" "$artist")
       icon=$(favicon "$host")
+      if [[ -n $SRC_LABEL ]]; then
+        SITE_INST=$inst SITE_LABEL=$SRC_LABEL SITE_ICON=$icon
+        printf '%s\n' "$inst$US$SRC_LABEL$US$icon" > "$RUN/site.$$" && mv -f "$RUN/site.$$" "$RUN/site"
+      else
+        [[ -s $RUN/site ]] && IFS=$US read -r SITE_INST SITE_LABEL SITE_ICON < "$RUN/site"
+        # the tab title lags a skip: same browser player, so most likely the same site
+        [[ $inst == "$SITE_INST" ]] && icon=$SITE_ICON
+      fi
     else
       SRC_LABEL=${name^}
     fi
@@ -161,7 +173,9 @@ emit_info() { # instance name status artist title album position length
     local rest; printf -v rest '%*s' $(( w - done )) ''; rest=${rest// /─}
     tip+=$'\n\n'"<tt>$(mmss "$pos") ${bar}<span alpha='35%'>${rest}</span> $(mmss "$len")</tt>"
   fi
-  local src=${SRC_LABEL:-${name^}}; is_browser "$name" && [[ $src != "${name^}" ]] && src+=" · ${name^}"
+  local src=$SRC_LABEL
+  [[ -z $src && $inst == "$SITE_INST" ]] && src=$SITE_LABEL
+  src=${src:-${name^}}; is_browser "$name" && [[ $src != "${name^}" ]] && src+=" · ${name^}"
   printf '%s' "$src" > "$RUN/source"   # read by waybar-media-popup
   tip+=$'\n'"<small>$(pango "$src") · ${status,,}</small>"
   tip+=$'\n'"<small><span alpha='55%'>click: cover · middle: play/pause · right: go to app · scroll: skip</span></small>"
@@ -174,7 +188,7 @@ read_player() { playerctl -p "$1" metadata --format "$FMT" 2>/dev/null; }
 
 # Show the current player; if there is nothing (or it looks stopped/empty, as browsers do
 # for a moment while skipping), wait GRACE and look again before hiding the island.
-refresh() {
+refresh() { # [nowait]
   local p row
   for attempt in 1 2; do
     p=$(current)
@@ -182,7 +196,7 @@ refresh() {
       IFS=$US read -r a b c d e f g h <<<"$row"
       if [[ $c != Stopped && -n $e$d ]]; then emit_info "$a" "$b" "$c" "$d" "$e" "$f" "$g" "$h"; return; fi
     fi
-    (( attempt == 1 )) && sleep "$GRACE"
+    (( attempt == 1 )) && [[ ${1:-} != nowait ]] && sleep "$GRACE"
   done
   emit_info "" "" "" "" "" "" "" ""
 }
@@ -190,16 +204,23 @@ refresh() {
 case "${1:-}" in
   info)
     : > "$STATE"; refresh
-    pending="" pend_at=0
+    now_us() { printf '%s' "${EPOCHREALTIME//[.,]/}"; }
+    # A skip arrives as a burst: Stopped, empty, title only, then title + artist. Each line
+    # replaces the pending one and restarts its timer; only the line that lasts is shown.
+    pending="" due=0
     playerctl -a -F metadata --format "$FMT" 2>/dev/null |
       while :; do
-        if [[ -n $pending ]]; then IFS=$US read -r -t 0.25 inst name status artist title album pos len
+        if [[ -n $pending ]]; then
+          w=$(( due - $(now_us) )); (( w < 1000 )) && w=1000
+          IFS=$US read -r -t "$(printf '%d.%06d' $((w / 1000000)) $((w % 1000000)))" \
+            inst name status artist title album pos len
         else IFS=$US read -r inst name status artist title album pos len; fi
         rc=$?
-        if (( rc > 128 )); then   # read timed out: a held change that lasted is real after all
-          if [[ -n $pending ]] && (( ${EPOCHREALTIME//[.,]/} - pend_at >= HOLD_US )); then
+        if (( rc > 128 )); then   # read timed out
+          if [[ -n $pending ]] && (( $(now_us) >= due )); then
             IFS=$US read -r inst name status artist title album pos len <<<"$pending"; pending=""
-            emit_info "$inst" "$name" "$status" "$artist" "$title" "$album" "$pos" "$len"
+            if [[ -z $inst || $status == Stopped || -z $title$artist ]]; then refresh nowait
+            else emit_info "$inst" "$name" "$status" "$artist" "$title" "$album" "$pos" "$len"; fi
           fi
           continue
         fi
@@ -208,18 +229,18 @@ case "${1:-}" in
         # another player's update while the shown one is playing: ignore unless it starts playing
         if [[ -n $shown && $inst != "$shown" && $status != Playing ]] \
            && [[ $(playerctl -p "$shown" status 2>/dev/null) == Playing ]]; then continue; fi
-        # Skipping in a browser: Chrome has one MPRIS entry and hands it to another tab's
-        # (paused) media for a moment. A playing track turning into a different, not-playing
-        # one is held for HOLD_US; the next track normally starts playing before that.
-        if [[ $SHOWN_STATUS == Playing && -n $title$artist && $status != Playing \
-              && "$title|$artist" != "$SHOWN_TRACK" ]]; then
-          [[ -z $pending ]] && pend_at=${EPOCHREALTIME//[.,]/}
-          pending="$inst$US$name$US$status$US$artist$US$title$US$album$US$pos$US$len"
-          continue
+        if [[ -z $inst || $status == Stopped || -z $title$artist ]]; then
+          delay=$GRACE_US                 # maybe just a skip: hide only if it lasts
+        elif [[ "$title|$artist" == "$SHOWN_TRACK" && $inst == "$shown" ]]; then
+          pending=""                      # same track (position / play-pause): show now
+          emit_info "$inst" "$name" "$status" "$artist" "$title" "$album" "$pos" "$len"; continue
+        elif [[ $SHOWN_STATUS == Playing && $status != Playing ]]; then
+          delay=$HOLD_US                  # Chrome lending its MPRIS entry to a paused tab
+        else
+          delay=$SETTLE_US
         fi
-        pending=""
-        if [[ -z $inst || $status == Stopped || -z $title$artist ]]; then refresh
-        else emit_info "$inst" "$name" "$status" "$artist" "$title" "$album" "$pos" "$len"; fi
+        pending="$inst$US$name$US$status$US$artist$US$title$US$album$US$pos$US$len"
+        due=$(( $(now_us) + delay ))
       done ;;
   icon)
     # waybar strips the trailing newline and keeps the previous image on empty output,
