@@ -248,7 +248,6 @@
   },
   "hyprland/language": {
     "format": "󰌌 {short}",
-    "tooltip-format": "{long}",
-    "on-click": "hyprctl switchxkblayout current next"
+    "tooltip-format": "{long}"
   }
 }

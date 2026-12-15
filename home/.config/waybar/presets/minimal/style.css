@@ -71,3 +71,9 @@ tooltip label { color: #e6e6e6; padding: 4px; font-family: "JetBrainsMono Nerd F
 }
 #custom-media-next { padding-right: 15px; border-right: 1px solid #1c1c1c; border-radius: 0 19px 19px 0; }
 #custom-media:hover, #custom-media-prev:hover, #custom-media-toggle:hover, #custom-media-next:hover { color: #ffffff; }
+
+/* click menus (language picker) */
+menu { background: #000000; border: 1px solid #2a2a2a; border-radius: 12px; padding: 4px; }
+menuitem { padding: 6px 12px; border-radius: 8px; color: #d0d0d0; }
+menuitem:hover { background: #262626; color: #ffffff; }
+menuitem label { font-family: "JetBrainsMono Nerd Font"; font-size: 13px; }

@@ -23,7 +23,7 @@ New app config:  `mv ~/.config/foo ~/.dotfiles/home/.config/ && cd ~/.dotfiles &
 | Network          | nm-applet (tray), networkmanager_dmenu, nm-connection-editor | `networkmanager-dmenu/` |
 | Bluetooth        | blueman                           | —                              |
 | Sound            | pipewire + wireplumber, pavucontrol | —                            |
-| Keyboard layout  | us + ua, Alt+Shift toggles (xkeyboard-config) | `hypr/conf/input.lua`; `hyprland/language` (US/UA) on the waybar |
+| Keyboard layout  | us, ua, ru, pl; Alt+Shift flips us ↔ ua only, click the bar label for all four (`kb-layout`) | `hypr/conf/input.lua`, `hypr/actions/keyboard.lua`, `waybar/menus/language.xml` |
 | Pro-audio / DAW  | pipewire-jack, realtime-privileges, reaper, qpwgraph (`scripts/audio.sh`, list in `packages/audio.txt`) | `pipewire/jack.conf.d/10-low-latency.conf` |
 | Clipboard        | cliphist                          | —                              |
 | Screenshots      | hyprshot                          | → `~/Pictures/Screenshots`     |

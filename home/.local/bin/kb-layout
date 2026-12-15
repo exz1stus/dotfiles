@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# kb-layout toggle     -> us <-> ua (Alt+Shift); from any other layout goes to us
+# kb-layout set NAME   -> switch to layout NAME (us, ua, ru, pl: whatever kb_layout in
+#                         hypr/conf/input.lua lists); used by the waybar language menu
+set -u
+main_kb() { hyprctl devices -j | jq -r '.keyboards[] | select(.main) | "\(.active_layout_index) \(.layout)"'; }
+read -r cur layouts < <(main_kb)
+IFS=, read -ra L <<< "$layouts"
+idx() { for i in "${!L[@]}"; do [[ ${L[$i]} == "$1" ]] && { echo "$i"; return; }; done; return 1; }
+
+case "${1:-}" in
+  toggle) [[ ${L[$cur]} == us ]] && want=ua || want=us ;;
+  set)    want=${2:?layout name} ;;
+  *)      echo "usage: kb-layout toggle | set NAME" >&2; exit 2 ;;
+esac
+i=$(idx "$want") || { notify-send "Keyboard" "Layout '$want' not in kb_layout ($layouts)"; exit 1; }
+hyprctl switchxkblayout all "$i" >/dev/null

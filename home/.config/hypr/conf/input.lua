@@ -1,9 +1,10 @@
 -- https://wiki.hypr.land/configuring/core/config-options/#input
 hl.config({
     input = {
-        -- English + Ukrainian; Alt+Shift cycles layouts (shown by hyprland/language in waybar)
-        kb_layout    = "us,ua",
-        kb_options   = "grp:alt_shift_toggle",
+        -- Alt+Shift flips us <-> ua only (actions/keyboard.lua, ~/.local/bin/kb-layout);
+        -- all four are in the waybar language menu. Order = index for `hyprctl switchxkblayout`.
+        kb_layout    = "us,ua,ru,pl",
+        kb_options   = "",
         follow_mouse = 1,
         sensitivity  = 0,
         accel_profile = "flat",

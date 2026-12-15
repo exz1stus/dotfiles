@@ -95,7 +95,11 @@
       "dnd-inhibited-notification": "󰂛", "dnd-inhibited-none": "󰂛"
     }
   },
+  // click: menu with every layout (us ua ru pl); Alt+Shift only flips us <-> ua
   "hyprland/language": { "format": "{short}", "tooltip-format": "{long}",
-                         "on-click": "hyprctl switchxkblayout current next" },
+                         "menu": "on-click", "menu-file": "~/.config/waybar/menus/language.xml",
+                         "menu-actions": { "us": "~/.local/bin/kb-layout set us", "ua": "~/.local/bin/kb-layout set ua",
+                                           "ru": "~/.local/bin/kb-layout set ru", "pl": "~/.local/bin/kb-layout set pl" },
+                         "on-click-right": "~/.local/bin/kb-layout toggle" },
   "tray": { "icon-size": 18, "spacing": 12 }
 }
