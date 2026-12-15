@@ -20,7 +20,7 @@ hl.window_rule({
 hl.window_rule({
     name  = "xwayland-popups-clean",
     match = { class = "^$", title = "^$", xwayland = true, float = true },
-    no_shadow = true, no_blur = true, no_rounding = true,
+    no_shadow = true, no_blur = true, rounding = 0,
 })
 
 -- Small utility windows float, centered
