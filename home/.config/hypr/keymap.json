@@ -15,7 +15,8 @@
     "app.terminal": [
       "SUPER + Return",
       "SUPER + C"
-    ]
+    ],
+    "win.resize.narrower": []
   },
   "actions": []
 }
