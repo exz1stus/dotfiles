@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # waybar-launch           -> (re)start waybar with the current preset
-# waybar-launch --next    -> cycle to the next preset
-# waybar-launch NAME      -> switch to preset NAME (minimal, islands, flat, vertical, pills)
+# waybar-launch --next    -> cycle to the next preset (flips top / bottom)
+# waybar-launch NAME      -> switch to preset NAME (minimal = top, minimal-bottom)
 set -u
 DIR="$HOME/.config/waybar/presets"
 STATE="${XDG_STATE_HOME:-$HOME/.local/state}/waybar-preset"

@@ -1,0 +1,8 @@
+// "minimal-bottom": the "minimal" preset docked to the bottom edge. Everything else
+// (modules, islands, media island) comes from ../minimal; keys set here win over it.
+// The media island's expanded card grows upward from the bar automatically.
+{
+  "include": ["~/.config/waybar/presets/minimal/config.jsonc"],
+  "position": "bottom",
+  "margin-top": 0, "margin-bottom": 6
+}
