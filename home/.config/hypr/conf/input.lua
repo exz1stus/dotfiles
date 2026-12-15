@@ -1,9 +1,9 @@
 -- https://wiki.hypr.land/configuring/core/config-options/#input
 hl.config({
     input = {
-        -- Add more layouts like:  kb_layout = "us,pl,ua", kb_options = "grp:alt_shift_toggle"
-        kb_layout    = "us",
-        kb_options   = "",
+        -- English + Ukrainian; Alt+Shift cycles layouts (shown by hyprland/language in waybar)
+        kb_layout    = "us,ua",
+        kb_options   = "grp:alt_shift_toggle",
         follow_mouse = 1,
         sensitivity  = 0,
         accel_profile = "flat",
