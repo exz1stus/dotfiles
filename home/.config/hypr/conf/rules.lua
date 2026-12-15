@@ -38,9 +38,10 @@ hl.window_rule({ name = "float-dialogs",
 hl.window_rule({ name = "keybinds", match = { class = "^keybinds$" }, float = true, center = true,
                  size = { "monitor_w*0.78", "monitor_h*0.86" } })
 
--- Media opened from the file manager (media-preview.desktop -> mpv, app-id media-preview):
--- floating, centered, focused on top of everything; Escape closes it (mpv/preview-input.conf)
-hl.window_rule({ name = "media-preview", match = { class = "^media-preview$" },
+-- Media opened from the file manager, floating and centered on top; Escape closes it.
+-- Video/audio: media-preview.desktop -> mpv, app-id media-preview (mpv/preview-input.conf)
+-- Pictures: qView (Escape set by scripts/qview.sh)
+hl.window_rule({ name = "media-preview", match = { class = "^(media-preview|qview|com\\.interversehq\\.qView)$" },
                  float = true, center = true, opaque = true })
 
 -- Picture-in-Picture

@@ -36,6 +36,7 @@ jq
 libnotify
 xorg-xhost
 mpv
+qview
 # --- look ---
 ttf-jetbrains-mono-nerd
 inter-font

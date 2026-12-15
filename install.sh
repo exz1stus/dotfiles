@@ -57,10 +57,11 @@ cd "$DOT"
 stow --restow --target="$HOME" home
 git -C "$DOT" config core.hooksPath hooks   # pre-push: regenerate README keybinds
 
-say "5/8  GTK / icon / cursor theme, English locale, fish login shell"
+say "5/8  GTK / icon / cursor theme, English locale, fish login shell, qView keys"
 "$DOT/scripts/gsettings.sh"
 "$DOT/scripts/locale.sh"
 "$DOT/scripts/shell.sh"
+"$DOT/scripts/qview.sh"
 
 say "6/8  Pro-audio (PipeWire JACK, realtime group, REAPER)"
 "$DOT/scripts/audio.sh"
