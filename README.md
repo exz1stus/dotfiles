@@ -80,7 +80,7 @@ Generated from `hypr/actions/*.lua` + `hypr/keymap.json` by `scripts/gen-keybind
 |---|---|
 | `SUPER + Enter` / `SUPER + C` | Terminal (kitty) |
 | `SUPER + E` | File manager (dolphin) |
-| `SUPER + B` | Browser (firefox) |
+| `SUPER + B` | Browser (google-chrome-stable) |
 | `SUPER + Space` | App launcher |
 | `SUPER + R` | Run a command |
 | `SUPER + Tab` | Window switcher |
