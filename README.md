@@ -170,6 +170,12 @@ Generated from `hypr/actions/*.lua` + `hypr/keymap.json` by `scripts/gen-keybind
 | `Audio Next` / `SUPER + Audio RaiseVolume` | Next track |
 | `Audio Prev` / `SUPER + Audio LowerVolume` | Previous track |
 
+**Keyboard**
+
+| Keys | Action |
+|---|---|
+| `ALT + Shift_L` / `ALT + Shift_R` / `SHIFT + Alt_L` / `SHIFT + Alt_R` | Keyboard layout us / ua |
+
 Conflicts (one key, several actions):
 * `SUPER + CTRL + ←`: win.resize.narrower, ws.prev
 
