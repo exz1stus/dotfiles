@@ -35,7 +35,7 @@ hl.window_rule({
 
 -- Games: no transparency, allow tearing-free fullscreen
 hl.window_rule({ name = "games-opaque", match = { class = "^(steam_app_.*|gamescope)$" }, opaque = true })
-hl.window_rule({ name = "video-opaque", match = { class = "^(mpv|vlc|firefox)$" }, opaque = true })
+hl.window_rule({ name = "video-opaque", match = { class = "^(mpv|vlc|firefox|google-chrome)$" }, opaque = true })
 
 -- Blur behind the bar, launcher, notifications and power menu
 for _, ns in ipairs({ "waybar", "rofi", "swaync-control-center", "swaync-notification-window", "logout_dialog", "swayosd" }) do

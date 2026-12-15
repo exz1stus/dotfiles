@@ -12,7 +12,7 @@ C = {
 -- Default apps
 TERMINAL     = "kitty"
 FILE_MANAGER = "dolphin"
-BROWSER      = "firefox"
+BROWSER      = "google-chrome-stable"
 LAUNCHER     = "rofi -show drun"
 -- Every GUI app is started through uwsm so it lands in its own systemd scope
 APP          = "uwsm app -- "
