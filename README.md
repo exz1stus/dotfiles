@@ -170,6 +170,13 @@ Generated from `hypr/actions/*.lua` + `hypr/keymap.json` by `scripts/gen-keybind
 | `Audio Next` / `SUPER + Audio RaiseVolume` | Next track |
 | `Audio Prev` / `SUPER + Audio LowerVolume` | Previous track |
 
+**Discord**
+
+| Keys | Action |
+|---|---|
+| `code:108` | Discord: toggle mute (works unfocused) |
+| *(unbound)* | Discord: toggle deafen (works unfocused) |
+
 **Keyboard**
 
 | Keys | Action |
