@@ -26,6 +26,7 @@ New app config:  `mv ~/.config/foo ~/.dotfiles/home/.config/ && cd ~/.dotfiles &
 | Keyboard layout  | us, ua, ru, pl; Alt+Shift flips us ↔ ua only, click the bar label for all four (`kb-layout`) | `hypr/conf/input.lua`, `hypr/actions/keyboard.lua`, `waybar/menus/language.xml` |
 | Pro-audio / DAW  | pipewire-jack, realtime-privileges, reaper, qpwgraph (`scripts/audio.sh`, list in `packages/audio.txt`) | `pipewire/jack.conf.d/10-low-latency.conf` |
 | Clipboard        | cliphist                          | —                              |
+| Reopen closed window | SUPER+SHIFT+T relaunches the last closed window (same command, terminal in its last folder; stack of 20 in `$XDG_RUNTIME_DIR`) | `hypr/actions/reopen.lua` |
 | Screenshots      | hyprshot                          | → `~/Pictures/Screenshots`     |
 | Polkit           | hyprpolkitagent (user service)    | —                              |
 | Shell            | fish (login shell via `scripts/shell.sh`) | `fish/`                        |
@@ -136,6 +137,7 @@ Generated from `hypr/actions/*.lua` + `hypr/keymap.json` by `scripts/gen-keybind
 | *(unbound)* | Resize window wider |
 | `SUPER + CTRL + ↑` | Resize window shorter |
 | `SUPER + CTRL + ↓` | Resize window taller |
+| `SUPER + SHIFT + T` | Reopen last closed window |
 
 **Workspaces**
 
