@@ -58,6 +58,7 @@ DEBOUNCE_MS = 400           # ignore repeat clicks this soon after opening / clo
 AWAY_CLOSE_MS = 900         # pointer off the card this long -> shrink
 NO_HOVER_CLOSE_MS = 4000    # pointer never reaches the card -> shrink
 BORDER = (0x1c / 255,) * 3  # island border colour, also used to find islands on screen
+FILL = (0, 0, 0)            # island background (0-255), checked just under the border
 
 CSS = b"""
 window { background: transparent; }
@@ -221,15 +222,21 @@ def cursor_monitor():
 
 
 def bar_islands(mon, mon_w, bar):
-    """[(left, right)] of every bar island, monitor-local logical px, from the bar's top
-    border row (an island's flat top edge is a run of BORDER pixels; its rounded ends add
-    about radius - 4 px on each side)."""
-    raw = subprocess.run(["grim", "-g", f"{mon['x']},{mon['y'] + bar.y} {int(mon_w)}x1", "-t", "ppm", "-"],
+    """[(left, right)] of every bar island, monitor-local logical px. An island's flat top
+    edge is a run of BORDER pixels on the bar's top row with its solid black fill a few px
+    below; requiring both keeps dark-grey wallpaper behind a transparent bar from passing
+    for an island (or bridging the gap between two). Rounded ends add about radius - 4 px
+    on each side."""
+    raw = subprocess.run(["grim", "-g", f"{mon['x']},{mon['y'] + bar.y} {int(mon_w)}x4", "-t", "ppm", "-"],
                          capture_output=True, timeout=2).stdout
     _magic, size, _max, px = raw.split(b"\n", 3)
-    n = int(size.split()[0]); k = n / mon_w            # physical px per logical px
-    want = [round(c * 255) for c in BORDER]
-    hit = [all(abs(px[3 * i + j] - want[j]) <= 8 for j in range(3)) for i in range(n)]
+    n, rows = map(int, size.split()); k = n / mon_w    # physical px per logical px
+    def row(y, rgb, tol):
+        o = 3 * n * y
+        return [all(abs(px[o + 3 * i + j] - rgb[j]) <= tol for j in range(3)) for i in range(n)]
+    border = row(0, [round(c * 255) for c in BORDER], 8)
+    fill = row(rows - 1, FILL, 3)
+    hit = [a and b for a, b in zip(border, fill)]
     grow, runs, start = bar.h / 2 - 4, [], None
     for i, b in enumerate(hit + [False]):
         if b and start is None:
