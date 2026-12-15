@@ -32,7 +32,7 @@ New app config:  `mv ~/.config/foo ~/.dotfiles/home/.config/ && cd ~/.dotfiles &
 | Qt theme         | qt6ct (`QT_QPA_PLATFORMTHEME`)    | `qt6ct/`                       |
 | System monitor   | btop                              | `btop/`                        |
 | Default apps     | —                                 | `mimeapps.list`                |
-| Media preview    | mpv (video/audio, `media-preview.desktop`, OpenGL) and qView (pictures, `scripts/qview.sh` adds Escape) — opened from Dolphin they float centered, Escape closes (rule in `hypr/conf/rules.lua`) | `mpv/mpv.conf` `[preview]`, `mpv/preview-input.conf` |
+| Media preview    | mpv (video/audio, `media-preview.desktop`, OpenGL) and qView (pictures, `qview-preview` sizes the window, `scripts/qview.sh` adds Escape) — opened from Dolphin they float centered at ~half the screen with the media's aspect ratio, Escape closes (rules in `hypr/conf/rules.lua`) | `mpv/mpv.conf` `[preview]`, `mpv/preview-input.conf`, `~/.local/bin/qview-preview` |
 | Git              | git, github-cli                   | `~/.gitconfig`                 |
 | Package lists    | pacman hook `zz-dotfiles-pkglist` (`scripts/pkglist-hook.sh`) | `packages/pacman.txt`, `aur.txt` — rewritten after every pacman run; commit them yourself |
 

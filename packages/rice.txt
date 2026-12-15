@@ -37,6 +37,8 @@ libnotify
 xorg-xhost
 mpv
 qview
+ffmpeg
+exiv2
 # --- look ---
 ttf-jetbrains-mono-nerd
 inter-font

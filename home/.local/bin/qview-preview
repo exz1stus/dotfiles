@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Open a picture in qView as a floating preview (qview-preview.desktop, the default for images in
+# mimeapps.list). The window fits ~half of the focused monitor with the picture's own aspect ratio,
+# so qView shows no empty borders. qView can't size itself on Wayland, so a Hyprland rule
+# ("qview-size") with the exact size is set right before it opens; "media-preview" in
+# hypr/conf/rules.lua floats and centers it, Escape closes it (scripts/qview.sh).
+BOX=0.5   # fraction of the monitor's width and height the window may take
+f=${1:-}
+
+if [[ -f $f ]]; then
+  IFS=x read -r iw ih < <(ffprobe -v error -select_streams v:0 -show_entries stream=width,height \
+                    -of csv=p=0:s=x -- "$f" 2>/dev/null | head -1)
+  # photos stored sideways (EXIF orientation 5-8) are shown rotated
+  o=$(exiv2 -q -K Exif.Image.Orientation -Pv -- "$f" 2>/dev/null)
+  [[ $o =~ ^[5-8]$ ]] && { t=$iw; iw=$ih; ih=$t; }
+fi
+read -r mw mh < <(hyprctl monitors -j | jq -r '.[] | select(.focused) as $m
+  | (if ($m.transform % 2) == 1 then [$m.height, $m.width] else [$m.width, $m.height] end)
+  | map(. / $m.scale | floor) | "\(.[0]) \(.[1])"')
+
+if [[ ${iw:-0} -gt 0 && ${ih:-0} -gt 0 && ${mw:-0} -gt 0 ]]; then
+  read -r w h < <(awk -v iw="$iw" -v ih="$ih" -v mw="$mw" -v mh="$mh" -v b="$BOX" \
+    'BEGIN { bw = mw*b; bh = mh*b; s = bw/iw; if (bh/ih < s) s = bh/ih
+             printf "%d %d\n", iw*s + 0.5, ih*s + 0.5 }')
+  size="{ $w, $h }"
+else
+  size='{ "monitor_w*0.5", "monitor_h*0.5" }'   # unknown size (e.g. SVG): plain half screen
+fi
+hyprctl eval "hl.window_rule({ name = \"qview-size\", match = { class = \"^com\\\\.interversehq\\\\.qView\$\" }, size = $size })" >/dev/null
+exec qview "$@"
