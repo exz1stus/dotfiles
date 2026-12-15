@@ -27,7 +27,7 @@ def{ "sys.notifications","Notification center",   "SUPER + N",         cmd = "sw
 def{ "sys.network",      "Wi-Fi / network menu",  "SUPER + W",         cmd = "networkmanager_dmenu" }
 def{ "sys.wallpaper",    "Random wallpaper",      "SUPER + SHIFT + W", cmd = BIN .. "wallpaper --random" }
 def{ "sys.bar.restart",  "Restart waybar",        "SUPER + SHIFT + B", cmd = BIN .. "waybar-launch" }
-def{ "sys.bar.next",     "Next waybar style",     "SUPER + ALT + B",   cmd = BIN .. "waybar-launch --next" }
+def{ "sys.bar.next",     "Waybar top / bottom",   "SUPER + ALT + B",   cmd = BIN .. "waybar-launch --next" }
 def{ "sys.colorpicker",  "Color picker (copies hex)", "SUPER + SHIFT + C", cmd = "hyprpicker -a" }
 def{ "sys.reload",       "Reload Hyprland config","SUPER + SHIFT + R", run = dsp.reload_config() }
 
