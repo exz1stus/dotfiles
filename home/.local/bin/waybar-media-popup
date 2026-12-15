@@ -4,13 +4,15 @@
 A small resident process. waybar-launch starts it hidden (--daemon); clicking the island
 runs `waybar-media island`, which sends it SIGUSR1 to toggle (or starts it if missing).
 
-Opening: the island's pill springs down into a card (cover | title/artist/album/source |
+Opening: the island's pill springs out into a card (cover | title/artist/album/source |
 controls, progress underneath) that only spreads into the free bar space between the
-neighbouring islands. Closing: click the card (not its buttons) or anywhere outside it,
+neighbouring islands. It grows away from the screen edge the bar sits on: down from a
+top bar, up from a bottom bar. Closing: click the card (not its buttons) or anywhere outside it,
 press Escape, or keep the pointer off the card for a moment.
 
-How: a transparent layer-shell overlay covering the monitor. It finds the island from the
-bar's top-border pixels, animates a black pill from the island rect to the card rect, and
+How: a transparent layer-shell overlay covering the monitor. It takes the bar's position
+and real size from Hyprland (`hyprctl layers`), so any preset, height or margin works with
+no knobs to sync; it finds the island from the bar's top-border pixels, animates a black pill from the island rect to the card rect, and
 catches clicks outside the card while open. Follows the player the bar shows
 ($XDG_RUNTIME_DIR/waybar-media/player, written by waybar-media).
 """
@@ -32,21 +34,23 @@ PIDFILE = os.path.join(RUN, "popup.pid")
 WAYBAR_MEDIA = os.path.expanduser("~/.local/bin/waybar-media")
 
 # ---- knobs (play with these) ---------------------------------------------------------
-BAR_TOP = 6                 # waybar "margin-top"
-BAR_HEIGHT = 38             # waybar "height"; island corner radius is half of it
+# The bar's edge, offset and height are read from the running waybar on every open; these
+# are only used if that fails (waybar not on this monitor, hyprctl error).
+FALLBACK_BAR = ("top", 6, 38)        # (edge, margin from that edge, height)
 ISLAND_GAP = 8              # keep this far from the neighbouring islands / screen edge
 CARD_W, CARD_H = 540, 150   # expanded size (width shrinks to the free space if needed)
 CARD_RADIUS = 34
 PAD = 16
 COVER = CARD_H - 2 * PAD - 26   # square cover; the progress row sits under it
 COVER_RADIUS = 14
-# opening, in two steps: the pill stretches sideways, then drops down; the content
+# opening, in two steps: the pill stretches sideways, then grows away from the bar's
+# screen edge (down from a top bar, up from a bottom bar); the content
 # arrives last, group by group (cover, text, controls, progress)
 H_MS, V_DELAY_MS, V_MS = 230, 120, 310
 CONTENT_DELAY_MS, CONTENT_STAGGER_MS, CONTENT_FADE_MS = 250, 40, 180
-CONTENT_RISE = 10                    # px the content floats up while fading in
+CONTENT_RISE = 10                    # px the content floats in from the bar's side
 SPRING_H, SPRING_V = 0.74, 0.64      # damping: 1 = no bounce, lower = bouncier
-# closing, reversed: content out, height up, then width in
+# closing, reversed: content out, height back to the bar, then width in
 CLOSE_FADE_MS, CLOSE_V_MS, CLOSE_H_DELAY_MS, CLOSE_H_MS = 90, 190, 120, 200
 GLOW = 0.30                 # cover-coloured glow inside the card (0 = off)
 SHADOW = 0.45               # drop shadow strength (0 = off)
@@ -132,7 +136,7 @@ def mmss(us):
 
 
 def rounded(cr, x, y, w, h, r, rb=None):
-    """Rounded rectangle; rb = bottom corners' radius (default r)."""
+    """Rounded rectangle; r = top corners' radius, rb = bottom corners' (default r)."""
     lim = min(w / 2, h / 2)
     rt, rb = max(0, min(r, lim)), max(0, min(r if rb is None else rb, lim))
     cr.new_sub_path()
@@ -177,6 +181,34 @@ def inside(r, x, y):
 
 
 # ---- where is the island? -----------------------------------------------------------
+class Bar:
+    """The bar on one monitor, monitor-local logical px: edge ("top"/"bottom"), y of its
+    top row, height. Islands fill the bar's full height, so island height = bar height."""
+    def __init__(self, edge, y, h):
+        self.edge, self.y, self.h = edge, round(y), round(h)   # grim wants whole px
+
+    @property
+    def bottom(self):
+        return self.edge == "bottom"
+
+
+def find_bar(mon, mon_h):
+    """Read the waybar layer surface on this monitor from Hyprland: its real size (waybar
+    grows past "height" when content needs it) and which edge it hugs."""
+    try:
+        layers = json.loads(sh("hyprctl", "layers", "-j") or "{}")
+        for lvl in layers.get(mon["name"], {}).get("levels", {}).values():
+            for s in lvl:
+                if s["namespace"] == "waybar" and s["h"] < mon_h / 2:   # skip a vertical bar
+                    y = s["y"] - mon["y"]
+                    edge = "bottom" if y + s["h"] / 2 > mon_h / 2 else "top"
+                    return Bar(edge, y, s["h"])
+    except Exception as e:
+        print("waybar-media-popup: bar not found:", repr(e), file=sys.stderr)
+    edge, margin, h = FALLBACK_BAR
+    return Bar(edge, mon_h - margin - h if edge == "bottom" else margin, h)
+
+
 def cursor_monitor():
     fake = os.environ.get("WAYBAR_ISLAND_AT")   # "x,y": pretend the cursor is there (testing)
     cur = (dict(zip("xy", map(int, fake.split(",")))) if fake
@@ -184,21 +216,21 @@ def cursor_monitor():
     for m in json.loads(sh("hyprctl", "monitors", "-j") or "[]"):
         w, h = m["width"] / m["scale"], m["height"] / m["scale"]
         if m["x"] <= cur.get("x", -1) < m["x"] + w and m["y"] <= cur.get("y", -1) < m["y"] + h:
-            return cur, m, w
+            return cur, m, w, h
     raise LookupError("cursor not on a monitor")
 
 
-def bar_islands(mon, mon_w):
+def bar_islands(mon, mon_w, bar):
     """[(left, right)] of every bar island, monitor-local logical px, from the bar's top
     border row (an island's flat top edge is a run of BORDER pixels; its rounded ends add
     about radius - 4 px on each side)."""
-    raw = subprocess.run(["grim", "-g", f"{mon['x']},{mon['y'] + BAR_TOP} {int(mon_w)}x1", "-t", "ppm", "-"],
+    raw = subprocess.run(["grim", "-g", f"{mon['x']},{mon['y'] + bar.y} {int(mon_w)}x1", "-t", "ppm", "-"],
                          capture_output=True, timeout=2).stdout
     _magic, size, _max, px = raw.split(b"\n", 3)
     n = int(size.split()[0]); k = n / mon_w            # physical px per logical px
     want = [round(c * 255) for c in BORDER]
     hit = [all(abs(px[3 * i + j] - want[j]) <= 8 for j in range(3)) for i in range(n)]
-    grow, runs, start = BAR_HEIGHT / 2 - 4, [], None
+    grow, runs, start = bar.h / 2 - 4, [], None
     for i, b in enumerate(hit + [False]):
         if b and start is None:
             start = i
@@ -209,8 +241,9 @@ def bar_islands(mon, mon_w):
     return runs
 
 
-def plan(cur, mon_w, runs):
-    """island rect, card rect (monitor-local); the card stays between the neighbours."""
+def plan(cur, mon_w, runs, bar):
+    """island rect, card rect (monitor-local); the card stays between the neighbours and
+    shares the island's edge that touches the bar's screen edge."""
     x = cur["x"] - cur["mon_x"]
     isl = next((r for r in runs if r[0] - 4 <= x <= r[1] + 4), (x - 160, x + 160))
     lo = max([r[1] for r in runs if r[1] <= isl[0] + 1] + [0]) + ISLAND_GAP
@@ -218,7 +251,8 @@ def plan(cur, mon_w, runs):
     lo, hi = min(lo, isl[0]), max(hi, isl[1])          # never smaller than the island itself
     w = max(min(CARD_W, hi - lo), isl[1] - isl[0])
     cx = min(max(lo, (isl[0] + isl[1]) / 2 - w / 2), hi - w)
-    return (isl[0], BAR_TOP, isl[1] - isl[0], BAR_HEIGHT), (cx, BAR_TOP, w, CARD_H)
+    card_y = bar.y + bar.h - CARD_H if bar.bottom else bar.y
+    return (isl[0], bar.y, isl[1] - isl[0], bar.h), (cx, card_y, w, CARD_H)
 
 
 # ---- widgets ------------------------------------------------------------------------
@@ -272,6 +306,7 @@ class Island(Gtk.Window):
         self.state = "hidden"           # hidden | opening | open | closing
         self.timeline, self.tick_id = None, None
         self.island = self.card = self.rect = (0, 0, 1, 1)
+        self.bar = Bar("top", 0, FALLBACK_BAR[2])   # set for real on every open()
         self.wp = self.hp = 0.0         # horizontal / vertical progress, island 0 -> card 1
         self.cp = [0.0] * 4             # content groups' opacity
         self.last_change = 0.0
@@ -381,15 +416,16 @@ class Island(Gtk.Window):
         if not metadata(player()):
             return
         try:   # read the bar while we are not on screen ourselves
-            cur, mon, mon_w = cursor_monitor()
+            cur, mon, mon_w, mon_h = cursor_monitor()
             cur["mon_x"], cur["mon_y"] = mon["x"], mon["y"]
-            runs = bar_islands(mon, mon_w)
+            self.bar = find_bar(mon, mon_h)
+            runs = bar_islands(mon, mon_w, self.bar)
             gmon = Gdk.Display.get_default().get_monitor_at_point(int(cur["x"]), int(cur["y"]))
             GtkLayerShell.set_monitor(self, gmon)
         except Exception as e:
             print("waybar-media-popup: island not found:", repr(e), file=sys.stderr)
             cur, mon_w, runs = {"x": 300, "mon_x": 0}, 1920, []
-        self.island, self.card = plan(cur, mon_w, runs)
+        self.island, self.card = plan(cur, mon_w, runs, self.bar)
         cx, cy, cw, ch = self.card
         self.content.set_size_request(int(cw - 2 * PAD), int(ch - 2 * PAD))
 
@@ -476,17 +512,22 @@ class Island(Gtk.Window):
         ix, iy, iw, ih = self.island
         cx, cy, cw, ch = self.card
         old = self.rect
-        self.rect = (lerp(ix, cx, self.wp), iy, lerp(iw, cw, self.wp), lerp(ih, ch, self.hp))
+        h = lerp(ih, ch, self.hp)
+        # the edge on the bar's screen side stays put; the other one moves out
+        y = iy + ih - h if self.bar.bottom else iy
+        self.rect = (lerp(ix, cx, self.wp), y, lerp(iw, cw, self.wp), h)
         for group, c in zip(self.groups, self.cp):
             group.set_opacity(c)
-        rise = CONTENT_RISE * (1 - sum(self.cp) / len(self.cp))
+        # content floats in from the bar's side: up below a top bar, down above a bottom one
+        rise = CONTENT_RISE * (1 - sum(self.cp) / len(self.cp)) * (-1 if self.bar.bottom else 1)
         self.fixed.move(self.content, int(cx + PAD), int(cy + PAD + rise))
         # redraw only around the old and new shape plus the shadow (window = whole monitor)
         m = 40
-        x0 = int(min(old[0], self.rect[0])) - m
+        x0 = max(0, int(min(old[0], self.rect[0])) - m)
         x1 = int(max(old[0] + old[2], self.rect[0] + self.rect[2])) + m
+        y0 = max(0, int(min(old[1], self.rect[1])) - m)
         y1 = int(max(old[1] + old[3], self.rect[1] + self.rect[3])) + m
-        self.queue_draw_area(max(0, x0), 0, x1 - max(0, x0), y1)
+        self.queue_draw_area(x0, y0, x1 - x0, y1 - y0)
 
     def on_draw(self, _w, cr):
         self.drawn = True
@@ -494,11 +535,12 @@ class Island(Gtk.Window):
         cr.set_source_rgba(0, 0, 0, 0); cr.paint()
         cr.set_operator(cairo.OPERATOR_OVER)
         x, y, w, h = self.rect
-        grow = clamp01((h - BAR_HEIGHT) / (CARD_H - BAR_HEIGHT))
-        # top corners keep the island's radius so the island under us never peeks out;
-        # only the bottom corners round out as the card drops
-        r = BAR_HEIGHT / 2
-        rb = lerp(BAR_HEIGHT / 2, CARD_RADIUS, grow)
+        bh = self.island[3]
+        grow = clamp01((h - bh) / max(1, CARD_H - bh))
+        # corners on the bar's side keep the island's radius so the island under us never
+        # peeks out; only the far corners round out as the card grows
+        near, far = bh / 2, lerp(bh / 2, CARD_RADIUS, grow)
+        r, rb = (far, near) if self.bar.bottom else (near, far)
 
         # soft drop shadow: stacked, growing, faint rounded rects
         if SHADOW and grow > 0:
@@ -525,7 +567,7 @@ class Island(Gtk.Window):
         rounded(cr, x + 0.5, y + 0.5, w - 1, h - 1, r, rb)
         edge = cairo.LinearGradient(0, y, 0, y + h)
         edge.add_color_stop_rgba(0, 1, 1, 1, 0.06 + 0.12 * grow)
-        edge.add_color_stop_rgba(min(1.0, BAR_HEIGHT / max(h, 1)), *BORDER, 1)
+        edge.add_color_stop_rgba(min(1.0, bh / max(h, 1)), *BORDER, 1)
         edge.add_color_stop_rgba(1, *BORDER, 1)
         cr.set_source(edge); cr.set_line_width(1); cr.stroke()
 

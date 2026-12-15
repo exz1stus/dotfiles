@@ -13,7 +13,7 @@ New app config:  `mv ~/.config/foo ~/.dotfiles/home/.config/ && cd ~/.dotfiles &
 | Piece            | Package                           | Config                         |
 |------------------|-----------------------------------|--------------------------------|
 | Compositor       | hyprland (Lua config) + uwsm      | `hypr/hyprland.lua`, `hypr/conf/*.lua`, `uwsm/env` |
-| Bar              | waybar (4 presets, `waybar-launch NAME`) | `waybar/modules.jsonc`, `waybar/presets/*/` |
+| Bar              | waybar (6 presets incl. `minimal-bottom`, `waybar-launch NAME`; media island adapts to bar edge/size) | `waybar/modules.jsonc`, `waybar/presets/*/`, `~/.local/bin/waybar-media-popup` |
 | Launcher / menus | rofi                              | `rofi/config.rasi`             |
 | Notifications    | swaync (+ control center)         | `swaync/`                      |
 | Volume/brightness popups | swayosd                   | —                              |
