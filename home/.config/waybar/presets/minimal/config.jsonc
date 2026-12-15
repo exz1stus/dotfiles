@@ -9,7 +9,7 @@
   //   wide, centred. Island widths come from their content + padding in style.css.
   // margin-*: gap between the bar and the screen edges.
   "layer": "top", "position": "top",
-  "height": 38,
+  "height": 22,
   // "width": 1600,
   "margin-top": 6, "margin-left": 10, "margin-right": 10, "spacing": 0,
 

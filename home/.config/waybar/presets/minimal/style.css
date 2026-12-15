@@ -57,11 +57,13 @@ tooltip label { color: #e6e6e6; padding: 4px; font-family: "JetBrainsMono Nerd F
 
 /* media island: [favicon] track [prev play next]. Styled on the children (not #player)
    so the whole island vanishes when the script hides them (nothing playing). */
-#image.media, #custom-media, #custom-media-prev, #custom-media-toggle, #custom-media-next {
+/* the favicon's left cap is drawn on the image itself, not on #image.media: waybar hides
+   only the inner image when there is no icon, so a styled box would linger as a half circle */
+#image.media image, #custom-media, #custom-media-prev, #custom-media-toggle, #custom-media-next {
   background: #000000; border-top: 1px solid #1c1c1c; border-bottom: 1px solid #1c1c1c; color: #bdbdbd;
 }
-#image.media { margin-left: 8px; padding: 0 2px 0 15px;
-               border-left: 1px solid #1c1c1c; border-radius: 19px 0 0 19px; }
+#image.media image { margin-left: 8px; padding: 0 2px 0 15px;
+                     border-left: 1px solid #1c1c1c; border-radius: 19px 0 0 19px; }
 #custom-media { padding: 0 10px 0 9px; color: #d0d0d0; }
 #custom-media.paused { color: #6a6a6a; }
 #custom-media-prev, #custom-media-toggle, #custom-media-next {
