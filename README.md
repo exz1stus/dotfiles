@@ -131,7 +131,7 @@ Generated from `hypr/actions/*.lua` + `hypr/keymap.json` by `scripts/gen-keybind
 | `SUPER + SHIFT + ↑` | Move window up |
 | `SUPER + ↓` | Focus down |
 | `SUPER + SHIFT + ↓` | Move window down |
-| `SUPER + CTRL + ←` | Resize window narrower |
+| *(unbound)* | Resize window narrower |
 | *(unbound)* | Resize window wider |
 | `SUPER + CTRL + ↑` | Resize window shorter |
 | `SUPER + CTRL + ↓` | Resize window taller |
@@ -182,9 +182,6 @@ Generated from `hypr/actions/*.lua` + `hypr/keymap.json` by `scripts/gen-keybind
 | Keys | Action |
 |---|---|
 | `ALT + Shift_L` / `ALT + Shift_R` / `SHIFT + Alt_L` / `SHIFT + Alt_R` | Keyboard layout us / ua |
-
-Conflicts (one key, several actions):
-* `SUPER + CTRL + ←`: win.resize.narrower, ws.prev
 
 <!-- END KEYBINDS -->
 
