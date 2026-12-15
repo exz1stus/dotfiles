@@ -1,7 +1,11 @@
 -- https://wiki.hypr.land/configuring/core/rules/
 
--- Ignore apps asking to maximize themselves
-hl.window_rule({ name = "suppress-maximize", match = { class = ".*" }, suppress_event = "maximize" })
+-- Ignore apps asking to maximize themselves, and to be focused (misc.focus_on_activate),
+-- except the tray apps: clicking their tray icon switches to the workspace they're on
+local tray_apps = "^(org\\.telegram\\.desktop|discord|steam)$"
+hl.window_rule({ name = "suppress-events", match = { class = "negative:" .. tray_apps },
+                 suppress_event = "maximize activatefocus" })
+hl.window_rule({ name = "suppress-maximize", match = { class = tray_apps }, suppress_event = "maximize" })
 
 -- XWayland drag fix (upstream default)
 hl.window_rule({
