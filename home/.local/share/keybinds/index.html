@@ -445,7 +445,9 @@ function renderBoard() {
     node.classList.remove("bound", "other", "match", "dim", "pick", "conflict");
     node.style.removeProperty("--c");
     if (actEl) actEl.textContent = "";
-    if (isMod) { node.classList.toggle("on", mods.has(node.dataset.mod)); return; }
+    // a modifier key can itself be the key of a bind (Alt + Shift_L: keyboard layout), so
+    // it gets painted like any key after showing whether its modifier is on
+    if (isMod) node.classList.toggle("on", mods.has(node.dataset.mod));
     const all = binds.filter(b => b.id === id && !hidden.has(b.a.group));
     const here = all.filter(b => b.mask === mask);
     if (here.length) {
