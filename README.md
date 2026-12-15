@@ -97,7 +97,7 @@ Generated from `hypr/actions/*.lua` + `hypr/keymap.json` by `scripts/gen-keybind
 | `SUPER + W` | Wi-Fi / network menu |
 | `SUPER + SHIFT + W` | Random wallpaper |
 | `SUPER + SHIFT + B` | Restart waybar |
-| `SUPER + ALT + B` | Next waybar style |
+| `SUPER + ALT + B` | Waybar top / bottom |
 | `SUPER + SHIFT + C` | Color picker (copies hex) |
 | `SUPER + SHIFT + R` | Reload Hyprland config |
 
