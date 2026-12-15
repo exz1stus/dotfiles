@@ -14,12 +14,13 @@ hl.window_rule({
     no_focus = true,
 })
 
--- Chrome runs on XWayland (chrome-flags.conf), so its tooltips and menus are untitled
--- floating X11 windows with a transparent margin; shadow/blur would draw a box around it
+-- XWayland menus/tooltips (Chrome runs on X11, see chrome-flags.conf) are floating windows
+-- with no class and no title. They draw their own rounded shape and shadow in a transparent
+-- margin; Hyprland's blur, shadow and rounding turned that margin into a grey box.
 hl.window_rule({
-    name  = "chrome-popups-clean",
-    match = { class = "^([Gg]oogle-chrome|[Cc]hromium)$", title = "^$", xwayland = true, float = true },
-    no_shadow = true, no_blur = true,
+    name  = "xwayland-popups-clean",
+    match = { class = "^$", title = "^$", xwayland = true, float = true },
+    no_shadow = true, no_blur = true, no_rounding = true,
 })
 
 -- Small utility windows float, centered
