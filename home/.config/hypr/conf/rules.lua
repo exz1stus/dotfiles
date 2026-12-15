@@ -38,6 +38,11 @@ hl.window_rule({ name = "float-dialogs",
 hl.window_rule({ name = "keybinds", match = { class = "^keybinds$" }, float = true, center = true,
                  size = { "monitor_w*0.78", "monitor_h*0.86" } })
 
+-- Media opened from the file manager (media-preview.desktop -> mpv, app-id media-preview):
+-- floating, centered, focused on top of everything; Escape closes it (mpv/preview-input.conf)
+hl.window_rule({ name = "media-preview", match = { class = "^media-preview$" },
+                 float = true, center = true, opaque = true })
+
 -- Picture-in-Picture
 hl.window_rule({
     name  = "pip",

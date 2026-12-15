@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Media Preview
+GenericName=Media viewer
+Comment=Open a video, song or picture in a floating window; Escape closes it
+Exec=mpv --profile=preview -- %U
+Icon=mpv
+Terminal=false
+NoDisplay=true
+Categories=AudioVideo;Graphics;Viewer;
+MimeType=video/mp4;video/x-matroska;video/webm;video/quicktime;video/x-msvideo;video/mpeg;video/ogg;video/x-flv;video/3gpp;video/x-ms-wmv;video/mp2t;audio/mpeg;audio/flac;audio/x-flac;audio/ogg;audio/opus;audio/wav;audio/x-wav;audio/aac;audio/mp4;audio/x-m4a;audio/webm;image/png;image/jpeg;image/gif;image/webp;image/bmp;image/avif;image/heif;image/tiff;
