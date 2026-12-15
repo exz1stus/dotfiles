@@ -51,6 +51,8 @@ local PRETTY = { slash = "/", Return = "Enter", Escape = "Esc", Print = "PrtSc",
                  ["mouse:272"] = "left-drag", ["mouse:273"] = "right-drag",
                  mouse_down = "scroll down", mouse_up = "scroll up" }
 local function key(combo)
+    -- Right Alt: bound as "ALT + code:108" (its own Alt counts while it goes down)
+    if combo:find("code:108", 1, true) then combo = combo:gsub("ALT %+ ", ""):gsub("code:108", "AltGr") end
     local parts = {}
     for raw in combo:gmatch("[^+]+") do
         local p = raw:match("^%s*(.-)%s*$")

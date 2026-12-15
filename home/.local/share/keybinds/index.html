@@ -253,13 +253,13 @@ const ALIAS = {
   enter: "return", esc: "escape", pageup: "prior", page_up: "prior", pagedown: "next", page_down: "next",
   del: "delete", ins: "insert", caps: "caps_lock", capslock: "caps_lock", "`": "grave", "/": "slash",
   "-": "minus", "=": "equal", ",": "comma", ".": "period", ";": "semicolon", "'": "apostrophe",
-  "[": "bracketleft", "]": "bracketright", "\\": "backslash", sysrq: "print",
+  "code:108": "alt_r", "[": "bracketleft", "]": "bracketright", "\\": "backslash", sysrq: "print",
 };
 const PRETTY = {
   return: "Enter", escape: "Esc", space: "Space", tab: "Tab", slash: "/", left: "←", right: "→", up: "↑", down: "↓",
   print: "Print", prior: "PgUp", next: "PgDn", delete: "Del", insert: "Ins", home: "Home", end: "End",
   backspace: "Backspace", grave: "`", minus: "-", equal: "=", comma: ",", period: ".", semicolon: ";",
-  apostrophe: "'", bracketleft: "[", bracketright: "]", backslash: "\\", menu: "Menu", caps_lock: "Caps",
+  alt_r: "AltGr", apostrophe: "'", bracketleft: "[", bracketright: "]", backslash: "\\", menu: "Menu", caps_lock: "Caps",
   "mouse:272": "Left drag", "mouse:273": "Right drag", "mouse:274": "Middle click",
   mouse_down: "Scroll down", mouse_up: "Scroll up", mouse_left: "Scroll left", mouse_right: "Scroll right",
 };
@@ -277,15 +277,20 @@ const prettyKey = k => {
   if (/^f\d+$/.test(id)) return id.toUpperCase();
   return id.length === 1 ? id.toUpperCase() : k;
 };
+// Right Alt is bound by keycode, as "ALT + code:108": Hyprland counts its own Alt while it
+// goes down, and its keysym changes with the layout (Alt_R / AltGr). Shown as bare AltGr.
+const ALTGR = "code:108";
 function parseCombo(combo) {
   const mods = new Set(); let key = "";
   combo.split("+").map(s => s.trim()).filter(Boolean).forEach(p => {
     const m = MOD_BY_NAME[p.toUpperCase()]; if (m) mods.add(m); else key = p;
   });
+  if (keyId(key) === "alt_r") { mods.delete("alt"); key = ALTGR; }
   return { mods, mask: MODS.filter(m => mods.has(m.id)).reduce((a, m) => a | m.bit, 0), key, id: keyId(key) };
 }
 // raw = the key exactly as a bind spells it (media keys, mouse); otherwise derived from the keyboard id
 function makeCombo(mods, id, raw) {
+  if (id === "alt_r") { mods = new Set([...mods, "alt"]); raw = ALTGR; }
   const key = raw || BIND_NAME[id] || (/^[a-z]$/.test(id) || /^f\d+$/.test(id) ? id.toUpperCase() : id);
   return [...MODS.filter(m => mods.has(m.id)).map(m => m.name), key].join(" + ");
 }
@@ -327,7 +332,7 @@ const MAIN = [
   [["caps_lock","Caps",1.75],["a"],["s"],["d"],["f"],["g"],["h"],["j"],["k"],["l"],["semicolon",";"],["apostrophe","'"],["return","Enter",2.25]],
   [["shift_l","Shift",2.25,"shift"],["z"],["x"],["c"],["v"],["b"],["n"],["m"],["comma",","],["period","."],["slash","/"],["shift_r","Shift",2.75,"shift"]],
   [["control_l","Ctrl",1.25,"ctrl"],["super_l","Super",1.25,"super"],["alt_l","Alt",1.25,"alt"],["space","Space",6.25],
-   ["alt_r","Alt",1.25,"alt"],["super_r","Super",1.25,"super"],["menu","Menu",1.25],["control_r","Ctrl",1.25,"ctrl"]],
+   ["alt_r","AltGr",1.25,"alt"],["super_r","Super",1.25,"super"],["menu","Menu",1.25],["control_r","Ctrl",1.25,"ctrl"]],
 ];
 const NAV = [
   [["print","Print"],["scroll_lock","ScrLk"],["pause","Pause"]],

@@ -226,6 +226,8 @@ def unmanaged(reg):
 # ------------------------------------------------------------------ CLI
 def pretty(combo):
     names = {"SUPER": "Super", "CTRL": "Ctrl", "ALT": "Alt", "SHIFT": "Shift"}
+    if combo.endswith("code:108"):  # Right Alt: bound as ALT + code:108 (see actions/discord.lua)
+        combo = combo.replace("ALT + ", "").replace("code:108", "AltGr")
     return " + ".join(names.get(p, p) for p in combo.split(" + "))
 
 

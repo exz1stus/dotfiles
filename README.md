@@ -174,7 +174,7 @@ Generated from `hypr/actions/*.lua` + `hypr/keymap.json` by `scripts/gen-keybind
 
 | Keys | Action |
 |---|---|
-| `code:108` | Discord: toggle mute (works unfocused) |
+| `AltGr` | Discord: toggle mute (works unfocused) |
 | *(unbound)* | Discord: toggle deafen (works unfocused) |
 
 **Keyboard**
