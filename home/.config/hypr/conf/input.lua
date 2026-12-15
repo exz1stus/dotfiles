@@ -18,3 +18,9 @@ hl.config({
 
 -- Touchpad gestures
 hl.gesture({ fingers = 3, direction = "horizontal", action = "workspace" })
+
+-- Middle click: no paste from the primary selection (the "select = copy, middle click =
+-- paste" X11 habit) in Wayland apps. Chrome runs on XWayland, where X apps keep their own
+-- primary selection; its middle click starts Windows-style autoscroll instead
+-- (chrome-flags.conf).
+hl.config({ misc = { middle_click_paste = false } })
