@@ -8,4 +8,5 @@ Every system configuration change must also be recorded in `~/.dotfiles` (git re
 - Files for `/etc`: keep them in `etc/`, install with `sudo install -Dm644` from a script.
 - Imperative steps (usermod/groups, systemctl enable, locale, package conflicts): a script in `scripts/` that is safe to run again (check state first), called as a numbered step from `install.sh`. Follow `scripts/locale.sh` / `scripts/audio.sh` style.
 - Update the table in `README.md` when adding a piece.
-- Work in a branch/worktree and commit; the user's `main` may have unpushed commits and uncommitted work, so don't push without asking.
+- Keep it simple: work directly on `main` in `~/.dotfiles`; use a worktree/branch only when actually needed (e.g. parallel work that would conflict).
+- Commit when done. If every part of the request is fulfilled and no errors were reported, push without asking.
