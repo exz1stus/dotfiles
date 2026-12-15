@@ -129,6 +129,7 @@ mesa-utils
 micro
 mkinitcpio
 modemmanager
+mpv
 mtools
 nano
 nano-syntax-highlighting
