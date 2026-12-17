@@ -1,0 +1,10 @@
+# keyshare: stream one window to a friend over a VPN + take their keys (scripts/keyshare.sh)
+gst-plugins-base
+gst-plugins-good
+gst-plugins-bad
+gst-plugin-pipewire
+gst-plugin-va
+python-gobject
+python-aiohttp
+python-evdev
+libnotify

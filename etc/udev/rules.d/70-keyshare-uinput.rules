@@ -1,0 +1,2 @@
+# keyshare: let the logged-in user create a virtual keyboard (for the friend's keys)
+KERNEL=="uinput", SUBSYSTEM=="misc", TAG+="uaccess", OPTIONS+="static_node=uinput"

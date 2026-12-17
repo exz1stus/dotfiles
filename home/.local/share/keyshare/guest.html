@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>keyshare</title>
+<style>
+  :root { --bg:#1e1e2e; --fg:#cdd6f4; --dim:#7f849c; --acc:#cba6f7; --ok:#a6e3a1; --bad:#f38ba8; --card:#313244; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; height:100%; background:#000; color:var(--fg); font:15px/1.4 system-ui,sans-serif; }
+  #join { position:fixed; inset:0; display:grid; place-items:center; background:var(--bg); z-index:5; }
+  .card { background:var(--card); padding:28px; border-radius:14px; width:min(420px,92vw); }
+  h1 { margin:0 0 6px; font-size:22px; color:var(--acc); }
+  p { color:var(--dim); margin:0 0 16px; }
+  input,button { font:inherit; padding:10px 14px; border-radius:8px; border:0; }
+  input { width:100%; background:var(--bg); color:var(--fg); margin-bottom:12px; }
+  button { background:var(--acc); color:var(--bg); font-weight:600; cursor:pointer; }
+  button.ghost { background:transparent; color:var(--fg); border:1px solid #45475a; }
+  #stage { position:fixed; inset:0; display:grid; place-items:center; outline:none; }
+  video { width:100%; height:100%; object-fit:contain; background:#000; }
+  #bar { position:fixed; top:8px; left:50%; transform:translateX(-50%); display:flex; gap:10px; align-items:center;
+         background:#11111bcc; padding:6px 12px; border-radius:10px; font-size:13px; z-index:3; transition:opacity .3s; }
+  #bar.hide { opacity:0; pointer-events:none; }
+  .dot { width:9px; height:9px; border-radius:50%; background:var(--dim); display:inline-block; }
+  .dot.on { background:var(--ok); } .dot.off { background:var(--bad); }
+  #hint { position:fixed; inset:0; display:none; place-items:center; background:#000a; z-index:4; cursor:pointer;
+          font-size:20px; text-align:center; }
+  #stats { color:var(--dim); font-variant-numeric:tabular-nums; }
+  button.small { padding:4px 10px; font-size:13px; }
+</style>
+</head>
+<body>
+<div id="join"><div class="card">
+  <h1>keyshare</h1>
+  <p id="msg">Ask the host to let you play. Your keyboard will control their game window.</p>
+  <form id="f"><input id="name" placeholder="Your name" maxlength="32" autofocus>
+  <button>Ask to join</button></form>
+</div></div>
+
+<div id="stage" tabindex="0"><video id="v" autoplay playsinline></video></div>
+<div id="hint">Click to give the game your keyboard<br><small style="color:#7f849c">(keys only go through while this tab is focused)</small></div>
+<div id="bar">
+  <span><span id="kdot" class="dot"></span> <span id="ktext">keys</span></span>
+  <span id="stats">connecting…</span>
+  <button class="small ghost" id="fs">Fullscreen (F11)</button>
+  <button class="small ghost" id="mute">Unmute</button>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+const video = $("#v"), stage = $("#stage");
+let ws, pc, dc, inputOn = false, held = new Set();
+$("#name").value = localStorage.ksName || "";
+
+$("#f").onsubmit = e => {
+  e.preventDefault();
+  const name = $("#name").value.trim() || "friend";
+  localStorage.ksName = name;
+  video.muted = false;   // this click lets audio play
+  connect(name);
+};
+
+function say(t) { $("#msg").textContent = t; }
+
+function connect(name) {
+  ws = new WebSocket(`ws://${location.host}/ws`);
+  ws.onopen = () => ws.send(JSON.stringify({ type: "hello", name }));
+  ws.onclose = () => { teardown(); $("#join").style.display = "grid"; if (!/ended|denied/.test($("#msg").textContent)) say("Connection lost. Try again."); };
+  ws.onmessage = async ev => {
+    const m = JSON.parse(ev.data);
+    if (m.type === "waiting") { say(`Waiting for the host to allow you${m.title ? " into “" + m.title + "”" : ""}…`); $("#f button").disabled = true; }
+    else if (m.type === "denied") say("The host said no.");
+    else if (m.type === "ended") say("Session ended: " + m.reason);
+    else if (m.type === "approved") { $("#join").style.display = "none"; setInput(true); stage.focus(); }
+    else if (m.type === "offer") await onOffer(m.sdp);
+    else if (m.type === "ice") pc && m.candidate && pc.addIceCandidate({ candidate: m.candidate, sdpMLineIndex: m.sdpMLineIndex }).catch(() => {});
+    else if (m.type === "input") setInput(m.enabled);
+  };
+}
+
+async function onOffer(sdp) {
+  pc = new RTCPeerConnection({ iceServers: [] });   // VPN: direct addresses, no STUN needed
+  pc.onicecandidate = e => e.candidate && ws.send(JSON.stringify({ type: "ice", candidate: e.candidate.candidate, sdpMLineIndex: e.candidate.sdpMLineIndex }));
+  pc.ontrack = e => {
+    // play frames as soon as they decode: no smoothing buffer
+    try { e.receiver.jitterBufferTarget = 0; } catch {}
+    try { e.receiver.playoutDelayHint = 0; } catch {}
+    if (!video.srcObject) video.srcObject = new MediaStream();
+    video.srcObject.addTrack(e.track);
+    video.play().catch(() => { video.muted = true; video.play(); $("#mute").textContent = "Unmute"; });
+  };
+  pc.ondatachannel = e => { dc = e.channel; dc.onclose = () => (dc = null); };
+  await pc.setRemoteDescription({ type: "offer", sdp });
+  const answer = await pc.createAnswer();
+  await pc.setLocalDescription(answer);
+  ws.send(JSON.stringify({ type: "answer", sdp: pc.localDescription.sdp }));
+  statsLoop();
+}
+
+function teardown() { try { pc && pc.close(); } catch {} pc = null; dc = null; video.srcObject = null; held.clear(); }
+
+// ---- keyboard
+function send(s) { if (dc && dc.readyState === "open") dc.send(s); }
+function setInput(on) {
+  inputOn = on;
+  $("#kdot").className = "dot " + (on ? "on" : "off");
+  $("#ktext").textContent = on ? "your keys are live" : "keys paused by host";
+}
+const PASS = new Set(["F11"]);        // keep the browser's fullscreen key
+window.addEventListener("keydown", e => {
+  if ($("#join").style.display !== "none" || PASS.has(e.code)) return;
+  e.preventDefault();
+  if (e.repeat || held.has(e.code)) return;     // the game side does its own key repeat
+  held.add(e.code); send("d " + e.code);
+}, true);
+window.addEventListener("keyup", e => {
+  if ($("#join").style.display !== "none" || PASS.has(e.code)) return;
+  e.preventDefault();
+  if (held.delete(e.code)) send("u " + e.code);
+}, true);
+function releaseAll() { for (const c of held) send("u " + c); held.clear(); send("r"); }
+window.addEventListener("blur", () => { releaseAll(); if (pc) $("#hint").style.display = "grid"; });
+window.addEventListener("focus", () => ($("#hint").style.display = "none"));
+document.addEventListener("visibilitychange", () => document.hidden && releaseAll());
+$("#hint").onclick = () => { $("#hint").style.display = "none"; stage.focus(); };
+
+$("#fs").onclick = async () => {
+  if (document.fullscreenElement) return document.exitFullscreen();
+  await document.documentElement.requestFullscreen();
+  // Lets Escape / Alt+Tab-like keys reach the game where the browser supports it (Chromium, https only)
+  try { await navigator.keyboard.lock(); } catch {}
+  stage.focus();
+};
+$("#mute").onclick = () => { video.muted = !video.muted; $("#mute").textContent = video.muted ? "Unmute" : "Mute"; };
+
+// hide the bar while playing; show it on mouse move
+let barTimer;
+document.addEventListener("mousemove", () => { $("#bar").classList.remove("hide"); clearTimeout(barTimer); barTimer = setTimeout(() => $("#bar").classList.add("hide"), 2500); });
+
+// ---- stats (also sent to the host)
+let last = {};
+async function statsLoop() {
+  while (pc) {
+    await new Promise(r => setTimeout(r, 1000));
+    if (!pc) break;
+    const rep = await pc.getStats(); let s = {};
+    rep.forEach(r => {
+      if (r.type === "inbound-rtp" && r.kind === "video") {
+        const dt = (r.timestamp - (last.t || r.timestamp)) / 1000;
+        s.fps = r.framesPerSecond || 0;
+        s.mbps = dt ? ((r.bytesReceived - last.bytes) * 8 / dt / 1e6) : 0;
+        s.lost = r.packetsLost;
+        s.jitterMs = r.jitterBufferEmittedCount ? Math.round(1000 * r.jitterBufferDelay / r.jitterBufferEmittedCount) : 0;
+        s.decodeMs = r.framesDecoded ? Math.round(1000 * r.totalDecodeTime / r.framesDecoded * 10) / 10 : 0;
+        s.res = `${r.frameWidth || 0}×${r.frameHeight || 0}`;
+        last = { t: r.timestamp, bytes: r.bytesReceived };
+      }
+      if (r.type === "candidate-pair" && r.nominated && r.state === "succeeded") s.rttMs = Math.round((r.currentRoundTripTime || 0) * 1000);
+    });
+    $("#stats").textContent = `${s.res} · ${Math.round(s.fps || 0)} fps · ${(s.mbps || 0).toFixed(1)} Mb/s · ping ${s.rttMs ?? "?"} ms · buffer ${s.jitterMs ?? "?"} ms · decode ${s.decodeMs ?? "?"} ms · lost ${s.lost ?? 0}`;
+    ws && ws.readyState === 1 && ws.send(JSON.stringify({ type: "stats", stats: s }));
+  }
+}
+</script>
+</body>
+</html>

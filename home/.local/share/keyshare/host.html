@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>keyshare host</title>
+<style>
+  :root { --bg:#1e1e2e; --fg:#cdd6f4; --dim:#7f849c; --acc:#cba6f7; --ok:#a6e3a1; --bad:#f38ba8; --warn:#f9e2af; --card:#313244; --line:#45475a; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.45 system-ui,sans-serif; }
+  main { max-width:820px; margin:0 auto; padding:24px; display:grid; gap:16px; }
+  h1 { margin:0; color:var(--acc); font-size:22px; }
+  h2 { margin:0 0 10px; font-size:15px; color:var(--dim); text-transform:uppercase; letter-spacing:.05em; }
+  section { background:var(--card); border-radius:12px; padding:16px 18px; }
+  button { font:inherit; padding:7px 14px; border-radius:8px; border:0; background:var(--acc); color:var(--bg); font-weight:600; cursor:pointer; }
+  button.ghost { background:transparent; color:var(--fg); border:1px solid var(--line); }
+  button.bad { background:var(--bad); }
+  .row { display:flex; align-items:center; gap:10px; padding:7px 0; border-top:1px solid var(--line); }
+  .row:first-of-type { border-top:0; }
+  .grow { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .dim { color:var(--dim); } .ok { color:var(--ok); } .badc { color:var(--bad); } .warn { color:var(--warn); }
+  code { background:var(--bg); padding:2px 6px; border-radius:5px; user-select:all; }
+  .sel { outline:2px solid var(--acc); border-radius:8px; padding-left:8px; }
+  input[type=number] { width:90px; font:inherit; background:var(--bg); color:var(--fg); border:1px solid var(--line); border-radius:6px; padding:5px; }
+  .big { font-size:18px; }
+</style>
+</head>
+<body><main>
+  <h1>keyshare <span class="dim" style="font-size:14px">play one window together</span></h1>
+  <div id="err" class="badc"></div>
+
+  <section><h2>1 · Game window</h2>
+    <div id="target"></div>
+    <div id="wins"></div>
+  </section>
+
+  <section><h2>2 · Your friend opens</h2>
+    <div id="urls"></div>
+    <p class="dim" style="margin:8px 0 0">Over your VPN. They need only a browser (Chrome/Edge/Firefox).</p>
+  </section>
+
+  <section><h2>3 · Requests and session</h2>
+    <div id="reqs"></div>
+    <div id="play"></div>
+  </section>
+
+  <section><h2>Stream</h2>
+    <div class="row"><span class="grow">Bitrate (kbit/s)</span><input id="br" type="number" step="1000" min="500"><button class="ghost" id="setbr">Set</button></div>
+    <div class="row dim" id="info"></div>
+  </section>
+</main>
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" }[c]));
+async function api(action, body) {
+  const r = await fetch("/api/" + action, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
+  const j = await r.json();
+  $("#err").textContent = j.error || "";
+  if (!j.error && action !== "windows") render(j);
+  return j;
+}
+let S = {};
+function render(s) {
+  S = s;
+  const t = s.target || {};
+  $("#target").innerHTML = t.address
+    ? `<div class="row sel"><span class="grow big">${esc(t.title)} <span class="dim">· ${esc(t.class)}</span></span>
+       <span class="${s.capturing ? "ok" : "badc"}">${s.capturing ? "● capturing" : "not captured"}</span>
+       <button class="ghost" onclick="api('stop')">Stop sharing</button></div>`
+    : `<p class="dim">Pick the game window below. Only that window is streamed, and the friend's keys only reach it.</p>`;
+  $("#urls").innerHTML = (s.urls || []).map(u =>
+    `<div class="row"><code>${esc(u.url)}</code><span class="${u.vpn ? "ok" : "dim"}">${esc(u.iface)}${u.vpn ? " · VPN" : ""}</span></div>`).join("")
+    || `<p class="badc">No network address found. Is the VPN up?</p>`;
+  $("#reqs").innerHTML = (s.guests || []).map(g =>
+    `<div class="row"><span class="grow"><b>${esc(g.name)}</b> <span class="dim">from ${esc(g.ip)} wants to play</span></span>
+     <button onclick="api('approve',{id:'${g.id}'})">Allow</button><button class="ghost" onclick="api('deny',{id:'${g.id}'})">Deny</button></div>`).join("");
+  const p = s.playing;
+  if (p) {
+    const st = p.stats || {};
+    const gate = s.inject === "uinput" && s.input && !s.focused ? ` <span class="warn">(game window not focused, keys held back)</span>` : "";
+    $("#play").innerHTML = `<div class="row"><span class="grow big"><b>${esc(p.name)}</b> is playing</span>
+      <span class="${s.input ? "ok" : "warn"}">keys ${s.input ? "ON" : "paused"}</span>
+      <button class="ghost" onclick="api('input',{how:'toggle'})">${s.input ? "Pause keys" : "Resume keys"}</button>
+      <button class="bad" onclick="api('kick')">Kick</button></div>
+      <div class="row dim">${gate} ${st.res || "…"} · ${Math.round(st.fps || 0)} fps · ${(st.mbps || 0).toFixed(1)} Mb/s · ping ${st.rttMs ?? "?"} ms · buffer ${st.jitterMs ?? "?"} ms · decode ${st.decodeMs ?? "?"} ms · lost ${st.lost ?? 0}</div>`;
+  } else $("#play").innerHTML = (s.guests || []).length ? "" : `<p class="dim">Nobody yet. You'll also get a desktop notification with Allow / Deny.</p>`;
+  if (document.activeElement !== $("#br")) $("#br").value = s.bitrate;
+  $("#info").textContent = `encoder ${s.encoder} · ${s.fps} fps cap · audio: ${s.audio} · keys via ${s.inject}` +
+    (s.inject === "uinput" ? " (the game window must be focused)" : " (sent to the window directly)");
+  if (s.error) $("#err").textContent = s.error;
+}
+async function loadWindows() {
+  const wins = await api("windows");
+  $("#wins").innerHTML = (Array.isArray(wins) ? wins : []).filter(w => w.address !== (S.target || {}).address).map(w =>
+    `<div class="row"><span class="grow">${esc(w.title)} <span class="dim">· ${esc(w.class)}</span></span>
+     <button class="ghost" data-a="${esc(w.address)}">Share this</button></div>`).join("") +
+    `<div class="row"><button class="ghost" onclick="loadWindows()">Refresh list</button></div>`;
+  document.querySelectorAll("[data-a]").forEach(b => b.onclick = async () => { b.textContent = "starting…"; await api("select", { address: b.dataset.a }); loadWindows(); });
+}
+$("#setbr").onclick = () => api("bitrate", { kbps: +$("#br").value });
+(async function poll() { try { await api("state"); } catch { $("#err").textContent = "keyshare is not running"; } setTimeout(poll, 1000); })();
+loadWindows();
+</script>
+</body></html>

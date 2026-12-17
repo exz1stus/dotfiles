@@ -25,6 +25,7 @@ New app config:  `mv ~/.config/foo ~/.dotfiles/home/.config/ && cd ~/.dotfiles &
 | Sound            | pipewire + wireplumber, pavucontrol | —                            |
 | Keyboard layout  | us, ua, ru, pl; Alt+Shift flips us ↔ ua only, click the bar label for all four (`kb-layout`) | `hypr/conf/input.lua`, `hypr/actions/keyboard.lua`, `waybar/menus/language.xml` |
 | Pro-audio / DAW  | pipewire-jack, realtime-privileges, reaper, qpwgraph (`scripts/audio.sh`, list in `packages/audio.txt`) | `pipewire/jack.conf.d/10-low-latency.conf` |
+| Play together    | keyshare: one game window streamed to a friend over a VPN (WebRTC, H.264 on QuickSync/NVENC, game audio) and their keyboard typed into that window after you allow them; `keyshare`, control page `http://127.0.0.1:8765/host`, friend opens `http://<vpn-ip>:8765`; SUPER+F12 pauses their keys, SUPER+SHIFT+F12 kicks (`scripts/keyshare.sh`, list in `packages/keyshare.txt`; `KEYSHARE_VPN_IFACE` sets the firewall interface, default tailscale0) | `~/.local/share/keyshare/`, `~/.local/bin/keyshare-picker` (xdph picker, `hypr/xdph.conf`), `hypr/actions/keyshare.lua`, `etc/udev/rules.d/70-keyshare-uinput.rules` |
 | Rust             | rustup + stable toolchain, clippy, rustfmt (`scripts/rust.sh`, list in `packages/rust.txt`) | — |
 | Clipboard        | cliphist                          | —                              |
 | Reopen closed window | SUPER+SHIFT+T relaunches the last closed window (same command, terminal in its last folder; stack of 20 in `$XDG_RUNTIME_DIR`) | `hypr/actions/reopen.lua` |

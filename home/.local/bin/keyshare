@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# Share one game window with a friend over a VPN (stream + their keyboard). See keyshare --help.
+exec python3 "$HOME/.local/share/keyshare/keyshare.py" "$@"
