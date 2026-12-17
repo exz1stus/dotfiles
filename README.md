@@ -188,6 +188,14 @@ Generated from `hypr/actions/*.lua` + `hypr/keymap.json` by `scripts/gen-keybind
 |---|---|
 | `ALT + Shift_L` / `ALT + Shift_R` / `SHIFT + Alt_L` / `SHIFT + Alt_R` | Keyboard layout us / ua |
 
+**keyshare**
+
+| Keys | Action |
+|---|---|
+| *(unbound)* | keyshare: open the host (control page) |
+| `SUPER + F12` | keyshare: pause / resume the friend's keys |
+| `SUPER + SHIFT + F12` | keyshare: disconnect the friend |
+
 <!-- END KEYBINDS -->
 
 Waybar: click volume → mixer, right-click → mute, scroll → volume. Click network → Wi-Fi menu,
