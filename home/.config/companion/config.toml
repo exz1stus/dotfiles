@@ -1,7 +1,11 @@
 # Voice companion settings (~/.local/bin/companion). Restart it after changes.
 name = "Мара"
+model = "Qwen2.5-7B-Instruct-Q4_K_M.gguf"   # falls back to the 3B model if missing
+gpu_layers = -1                     # -1 = whole model on the GPU, 0 = CPU only
+language = "ru"                     # speech recognition: "ru", "uk", or "" to guess (guessing is worse)
+whisper = "small"                   # "medium" understands better but is slower
 voice = "ru_RU-irina-medium"        # or "uk_UA-ukrainian_tts-medium"
-avatar = "~/.config/companion/avatar.png"   # put your own picture here (optional)
+avatar = "~/.config/companion/avatar.png"   # your own picture replaces the drawn face (optional)
 mic_threshold = 0.02                # raise if it reacts to background noise
 silence_seconds = 1.0               # pause that ends your phrase
 greet = true                        # say hello at start

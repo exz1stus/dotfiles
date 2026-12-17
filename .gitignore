@@ -11,3 +11,6 @@ home/.config/kitty/themes/
 # ~/.claude holds credentials and history: track only the global instructions
 home/.claude/*
 !home/.claude/CLAUDE.md
+# voice companion runtime data (models, venv, chat history)
+home/.local/share/companion/*
+!home/.local/share/companion/companion.py

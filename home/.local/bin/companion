@@ -5,4 +5,9 @@ if [[ ! -x $PY ]]; then
   notify-send "Companion" "Not installed yet: run ~/.dotfiles/scripts/companion.sh"
   exit 1
 fi
+# CUDA runtime libs come from pip packages inside the venv
+for d in "$HOME"/.local/share/companion/venv/lib/python3*/site-packages/nvidia/*/lib; do
+  [[ -d $d ]] && LD_LIBRARY_PATH="$d${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+done
+export LD_LIBRARY_PATH
 exec "$PY" "$HOME/.local/share/companion/companion.py" "$@"
