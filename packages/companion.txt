@@ -1,3 +1,0 @@
-# Voice companion chat bot (installed by scripts/companion.sh; Python deps go into its own venv)
-uv
-portaudio

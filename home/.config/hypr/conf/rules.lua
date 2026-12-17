@@ -60,7 +60,3 @@ hl.window_rule({ name = "video-opaque", match = { class = "^(mpv|vlc|firefox|goo
 for _, ns in ipairs({ "waybar", "rofi", "swaync-control-center", "swaync-notification-window", "logout_dialog", "swayosd" }) do
     hl.layer_rule({ name = "blur-" .. ns, match = { namespace = "^" .. ns .. "$" }, blur = true, ignore_alpha = 0.3 })
 end
-
--- Voice companion (~/.local/bin/companion): floats on the right
-hl.window_rule({ name = "companion", match = { class = "^([Cc]ompanion)$" }, float = true,
-                 size = { "monitor_w*0.26", "monitor_h*0.7" }, center = true })
