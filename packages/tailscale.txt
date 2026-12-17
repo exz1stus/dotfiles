@@ -1,0 +1,2 @@
+# Tailscale mesh VPN (scripts/tailscale.sh)
+tailscale
