@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Voice companion launcher (setup: ~/.dotfiles/scripts/companion.sh)
+PY="$HOME/.local/share/companion/venv/bin/python"
+if [[ ! -x $PY ]]; then
+  notify-send "Companion" "Not installed yet: run ~/.dotfiles/scripts/companion.sh"
+  exit 1
+fi
+exec "$PY" "$HOME/.local/share/companion/companion.py" "$@"

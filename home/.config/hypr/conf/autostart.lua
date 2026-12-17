@@ -14,4 +14,5 @@ hl.on("hyprland.start", function()
     hl.exec_cmd(APP .. "blueman-applet")                    -- bluetooth tray menu
     hl.exec_cmd(APP .. "wl-paste --type text  --watch cliphist store")
     hl.exec_cmd(APP .. "wl-paste --type image --watch cliphist store")
+    hl.exec_cmd(APP .. BIN .. "companion")                  -- voice companion (scripts/companion.sh)
 end)

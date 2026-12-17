@@ -1,0 +1,7 @@
+# Voice companion settings (~/.local/bin/companion). Restart it after changes.
+name = "Мара"
+voice = "ru_RU-irina-medium"        # or "uk_UA-ukrainian_tts-medium"
+avatar = "~/.config/companion/avatar.png"   # put your own picture here (optional)
+mic_threshold = 0.02                # raise if it reacts to background noise
+silence_seconds = 1.0               # pause that ends your phrase
+greet = true                        # say hello at start

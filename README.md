@@ -26,6 +26,7 @@ New app config:  `mv ~/.config/foo ~/.dotfiles/home/.config/ && cd ~/.dotfiles &
 | Keyboard layout  | us, ua, ru, pl; Alt+Shift flips us ↔ ua only, click the bar label for all four (`kb-layout`) | `hypr/conf/input.lua`, `hypr/actions/keyboard.lua`, `waybar/menus/language.xml` |
 | Pro-audio / DAW  | pipewire-jack, realtime-privileges, reaper, qpwgraph (`scripts/audio.sh`, list in `packages/audio.txt`) | `pipewire/jack.conf.d/10-low-latency.conf` |
 | Rust             | rustup + stable toolchain, clippy, rustfmt (`scripts/rust.sh`, list in `packages/rust.txt`) | — |
+| Voice companion  | `companion` (starts at login): local Qwen2.5 3B GGUF from Hugging Face + faster-whisper + Piper voice, own venv (`scripts/companion.sh`, list in `packages/companion.txt`); persona Мара, an adult goth/alt girl; your picture as `avatar.png` | `companion/persona.md`, `companion/config.toml`, `~/.local/share/companion/companion.py` |
 | Clipboard        | cliphist                          | —                              |
 | Reopen closed window | SUPER+SHIFT+T relaunches the last closed window (same command, terminal in its last folder; stack of 20 in `$XDG_RUNTIME_DIR`) | `hypr/actions/reopen.lua` |
 | Screenshots      | hyprshot                          | → `~/Pictures/Screenshots`     |
