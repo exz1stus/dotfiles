@@ -46,7 +46,17 @@ papirus-icon-theme
 adw-gtk-theme
 nwg-look
 qt6ct
+bibata-cursor-theme
+# --- apps the keybinds / session env launch ---
+kitty
+dolphin
+btop
+gnome-calculator
+firefox
 # --- dotfiles ---
 stow
 git
+github-cli
 fish
+# AUR helper: install.sh installs packages/aur.txt with it
+paru

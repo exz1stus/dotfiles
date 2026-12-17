@@ -4,7 +4,7 @@ Fresh machine:
 ```sh
 sudo pacman -S --needed git
 git clone <your-repo-url> ~/.dotfiles
-~/.dotfiles/install.sh          # FULL=1 ~/.dotfiles/install.sh also installs packages/pacman.txt
+~/.dotfiles/install.sh          # rice + apps + packages/aur.txt (paru); FULL=1 also installs packages/pacman.txt
 ```
 Configs in `home/` are symlinked into `~` by GNU Stow — edit them in place, then `git commit`.
 `install.sh` also enables the repo's git hooks (`git config core.hooksPath hooks`).
@@ -32,6 +32,7 @@ New app config:  `mv ~/.config/foo ~/.dotfiles/home/.config/ && cd ~/.dotfiles &
 | Polkit           | hyprpolkitagent (user service)    | —                              |
 | Shell            | fish (login shell via `scripts/shell.sh`) | `fish/`                        |
 | Qt theme         | qt6ct (`QT_QPA_PLATFORMTHEME`)    | `qt6ct/`                       |
+| Cursor           | bibata-cursor-theme (Bibata-Modern-Ice 24, set in `uwsm/env`, GTK and `scripts/gsettings.sh`) | `~/.icons/default/index.theme` (XWayland fallback) |
 | System monitor   | btop                              | `btop/`                        |
 | Default apps     | —                                 | `mimeapps.list`                |
 | Media preview    | mpv (video/audio, `media-preview.desktop`, OpenGL) and qView (pictures, `qview-preview` sizes the window, `scripts/qview.sh` adds Escape) — opened from Dolphin they float centered at ~half the screen with the media's aspect ratio, Escape closes (rules in `hypr/conf/rules.lua`) | `mpv/mpv.conf` `[preview]`, `mpv/preview-input.conf`, `mpv/script-opts/osc.conf`, `~/.local/bin/qview-preview` |

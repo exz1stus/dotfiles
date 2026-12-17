@@ -22,6 +22,10 @@ if [[ -f "$DOT/packages/pacman.txt" && "${FULL:-0}" == 1 ]]; then
   # FULL=1 ./install.sh  -> also install every package recorded from the old machine
   sudo pacman -S --needed - < "$DOT/packages/pacman.txt"
 fi
+# AUR packages (google-chrome for SUPER+B, ...) with paru, as your user
+if [[ -s "$DOT/packages/aur.txt" ]]; then
+  grep -vE '^\s*(#|$)' "$DOT/packages/aur.txt" | paru -S --needed --noconfirm -
+fi
 
 say "3/9  Removing Noctalia (keeping everything else it pulled in)"
 if pacman -Q cachyos-hypr-noctalia &>/dev/null; then
@@ -51,7 +55,7 @@ while IFS= read -r item; do
   fi
 done < <(find . -mindepth 2 -maxdepth 2 \( -path './.config/*' -o -path './.local/*' \) ! -path './.local/bin' ; \
          find ./.local/bin -mindepth 1 -maxdepth 1 ; \
-         find ./.claude -mindepth 1 -maxdepth 1 ; \
+         find ./.claude ./.icons -mindepth 1 -maxdepth 1 ; \
          find . -mindepth 1 -maxdepth 1 -type f)
 cd "$DOT"
 stow --restow --target="$HOME" home
