@@ -1,0 +1,16 @@
+# Shared Windows games drive (NTFS, label "Kladez") for dual-boot Steam libraries.
+# Installed by scripts/kladez.sh (uid/gid are rewritten to yours there).
+# umask=000 + exec: Proton needs to execute game files; windows_names: refuse
+# file names Windows can't open, so Linux never breaks the drive for Windows.
+[Unit]
+Description=Kladez shared Windows games drive
+
+[Mount]
+What=/dev/disk/by-label/Kladez
+Where=/mnt/kladez
+Type=ntfs3
+Options=rw,uid=1000,gid=1000,umask=000,windows_names,prealloc,noatime
+TimeoutSec=30
+
+[Install]
+WantedBy=multi-user.target

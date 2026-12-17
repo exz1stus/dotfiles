@@ -10,12 +10,12 @@ say() { printf '\n\033[1;35m==> %s\033[0m\n' "$*"; }
 [[ $EUID -ne 0 ]] || { echo "Run as your user, not root (sudo is used where needed)."; exit 1; }
 sudo -v
 
-say "1/11  Btrfs snapshot of / (rollback: pick it in the Limine boot menu, or snapper rollback)"
+say "1/12  Btrfs snapshot of / (rollback: pick it in the Limine boot menu, or snapper rollback)"
 if command -v snapper >/dev/null; then
   sudo snapper -c root create -d "dotfiles install.sh $STAMP" --print-number
 fi
 
-say "2/11  Installing packages"
+say "2/12  Installing packages"
 # full upgrade + install (Arch does not support partial upgrades)
 grep -vE '^\s*(#|$)' "$DOT/packages/rice.txt" | sudo pacman -Syu --needed --noconfirm -
 if [[ -f "$DOT/packages/pacman.txt" && "${FULL:-0}" == 1 ]]; then
@@ -23,7 +23,7 @@ if [[ -f "$DOT/packages/pacman.txt" && "${FULL:-0}" == 1 ]]; then
   sudo pacman -S --needed - < "$DOT/packages/pacman.txt"
 fi
 
-say "3/11  Removing Noctalia (keeping everything else it pulled in)"
+say "3/12  Removing Noctalia (keeping everything else it pulled in)"
 if pacman -Q cachyos-hypr-noctalia &>/dev/null; then
   keep=()
   for d in $(LC_ALL=C pacman -Qi cachyos-hypr-noctalia | sed -n 's/^Depends On *: //p'); do
@@ -37,7 +37,7 @@ if pacman -Q noctalia &>/dev/null; then
   sudo pacman -Rns --noconfirm noctalia
 fi
 
-say "4/11  Linking dotfiles with stow (old files -> $BACKUP)"
+say "4/12  Linking dotfiles with stow (old files -> $BACKUP)"
 mkdir -p "$HOME/.claude" "$HOME/.local/bin" "$HOME/.config" "$HOME/Pictures/Screenshots" "$HOME/Pictures/Wallpapers"
 cd "$DOT/home"
 # move away anything that is in the way and not already our symlink
@@ -57,30 +57,33 @@ cd "$DOT"
 stow --restow --target="$HOME" home
 git -C "$DOT" config core.hooksPath hooks   # pre-push: regenerate README keybinds
 
-say "5/11  GTK / icon / cursor theme, English locale, fish login shell, qView keys"
+say "5/12  GTK / icon / cursor theme, English locale, fish login shell, qView keys"
 "$DOT/scripts/gsettings.sh"
 "$DOT/scripts/locale.sh"
 "$DOT/scripts/shell.sh"
 "$DOT/scripts/qview.sh"
 
-say "6/11  Pro-audio (PipeWire JACK, realtime group, REAPER)"
+say "6/12  Pro-audio (PipeWire JACK, realtime group, REAPER)"
 "$DOT/scripts/audio.sh"
 
-say "7/11  Rust toolchain (rustup, stable)"
+say "7/12  Rust toolchain (rustup, stable)"
 "$DOT/scripts/rust.sh"
 
-say "8/11  Tailscale (mesh VPN)"
+say "8/12  Tailscale (mesh VPN)"
 "$DOT/scripts/tailscale.sh"
 
-say "9/11  keyshare (window + keyboard sharing over a VPN)"
+say "9/12  keyshare (window + keyboard sharing over a VPN)"
 "$DOT/scripts/keyshare.sh"
 
-say "10/11  User services"
+say "10/12  Shared Windows games drive (Kladez NTFS -> /mnt/kladez, Steam libraries)"
+"$DOT/scripts/kladez.sh"
+
+say "11/12  User services"
 systemctl --user daemon-reload
 systemctl --user enable hyprpolkitagent.service 2>/dev/null || echo "   (hyprpolkitagent.service not found, skipped)"
 fc-cache -f >/dev/null
 
-say "11/11  Recording package lists (+ pacman hook that keeps them current)"
+say "12/12  Recording package lists (+ pacman hook that keeps them current)"
 "$DOT/scripts/pkglist-hook.sh"
 sudo /usr/local/bin/dotfiles-pkglist
 
