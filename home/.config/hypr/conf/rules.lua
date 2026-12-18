@@ -54,7 +54,10 @@ hl.window_rule({
 
 -- Games: no transparency, allow tearing-free fullscreen
 hl.window_rule({ name = "games-opaque", match = { class = "^(steam_app_.*|gamescope)$" }, opaque = true })
-hl.window_rule({ name = "video-opaque", match = { class = "^(mpv|vlc|firefox|google-chrome)$" }, opaque = true })
+-- Video: no transparency, and no VRR (misc.vrr = 2 is for games): toggling it on fullscreen and
+-- following a 24-60 fps video makes DP-1 blink. Chrome's class is "Google-chrome" on X11.
+hl.window_rule({ name = "video-fullscreen", match = { class = "^(mpv|vlc|firefox|[Gg]oogle-chrome)$" },
+                 opaque = true, no_vrr = true })
 
 -- Blur behind the bar, launcher, notifications and power menu
 for _, ns in ipairs({ "waybar", "rofi", "swaync-control-center", "swaync-notification-window", "logout_dialog", "swayosd" }) do
