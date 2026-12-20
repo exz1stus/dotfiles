@@ -13,6 +13,7 @@ New app config:  `mv ~/.config/foo ~/.dotfiles/home/.config/ && cd ~/.dotfiles &
 | Piece            | Package                           | Config                         |
 |------------------|-----------------------------------|--------------------------------|
 | Compositor       | hyprland (Lua config) + uwsm      | `hypr/hyprland.lua`, `hypr/conf/*.lua`, `uwsm/env` |
+| Screens / workspaces | — (laptop `eDP-1` left, external right; scale per screen). With an external screen: workspaces 1-5 on it, 6-10 on the laptop; one screen alone gets all of 1-10 starting at 1. Switches live when you plug or unplug; waybar shows 1-5 (and 6-8 on the docked laptop) from these rules | `hypr/conf/monitors.lua` |
 | Bar              | waybar (presets `minimal` top / `minimal-bottom`, `waybar-launch NAME`, SUPER+ALT+B flips; media island adapts to bar edge/size) | `waybar/modules.jsonc`, `waybar/presets/*/`, `~/.local/bin/waybar-media-popup` |
 | Launcher / menus | rofi                              | `rofi/config.rasi`             |
 | Notifications    | swaync (+ control center)         | `swaync/`                      |
