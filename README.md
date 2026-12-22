@@ -29,6 +29,7 @@ New app config:  `mv ~/.config/foo ~/.dotfiles/home/.config/ && cd ~/.dotfiles &
 | VPN              | tailscale (Radmin/Hamachi replacement); `tailscale up` once to log in, then `tailscale status` / `tailscale ip`; you are operator, so no sudo (`scripts/tailscale.sh`, list in `packages/tailscale.txt`; also links `/etc/resolv.conf` to the systemd-resolved stub for MagicDNS and opens udp 41641 in ufw) | — |
 | Dual-boot games  | Windows NTFS drive `Kladez` mounted at `/mnt/kladez` (ntfs3, yours, exec, Windows-safe names); every Steam library on it added to Linux Steam, Proton prefixes (`compatdata`) linked to the Linux disk; turn off Windows Fast Startup (`powercfg /h off`) or it mounts read-only (`scripts/kladez.sh`) | `etc/systemd/system/mnt-kladez.mount` |
 | Rust             | rustup + stable toolchain, clippy, rustfmt (`scripts/rust.sh`, list in `packages/rust.txt`) | — |
+| Docker           | docker + docker-compose, started on demand by `docker.socket`; you are in the `docker` group, so no sudo (`scripts/docker.sh`, list in `packages/docker.txt`) | — |
 | Clipboard        | cliphist                          | —                              |
 | Reopen closed window | SUPER+SHIFT+T relaunches the last closed window (same command, terminal in its last folder; stack of 20 in `$XDG_RUNTIME_DIR`) | `hypr/actions/reopen.lua` |
 | Screenshots      | hyprshot                          | → `~/Pictures/Screenshots`     |
