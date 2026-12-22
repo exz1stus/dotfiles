@@ -1,0 +1,2 @@
+# NVIDIA GPU inside Docker containers (scripts/nvidia-docker.sh)
+nvidia-container-toolkit

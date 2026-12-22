@@ -72,8 +72,9 @@ say "7/12  Rust toolchain (rustup, stable)"
 say "8/12  Tailscale (mesh VPN)"
 "$DOT/scripts/tailscale.sh"
 
-say "9/12  Docker (engine, compose, on-demand socket, docker group)"
+say "9/12  Docker (engine, compose, on-demand socket, docker group, NVIDIA GPU)"
 "$DOT/scripts/docker.sh"
+"$DOT/scripts/nvidia-docker.sh"
 
 say "10/12  Shared Windows games drive (Kladez NTFS -> /mnt/kladez, Steam libraries)"
 "$DOT/scripts/kladez.sh"
