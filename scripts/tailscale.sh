@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tailscale (mesh VPN, Radmin/Hamachi replacement; keyshare's default VPN): package, daemon,
+# Tailscale (mesh VPN, Radmin/Hamachi replacement): package, daemon,
 # you as operator (tailscale up/down without sudo), resolv.conf -> systemd-resolved stub so
 # MagicDNS works next to NetworkManager, and the WireGuard UDP port in ufw for direct links.
 # Needs sudo. Safe to run again. First login:  tailscale up   (opens a browser link)

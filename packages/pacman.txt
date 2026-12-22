@@ -72,14 +72,13 @@ github-cli
 glances
 gnome-calculator
 gnome-text-editor
+godot
 grim
 gst-libav
 gst-plugin-dav1d
 gst-plugin-pipewire
 gst-plugin-va
 gst-plugins-bad
-gst-plugins-base
-gst-plugins-good
 gst-plugins-ugly
 hdparm
 hwdetect
@@ -173,9 +172,7 @@ poppler-glib
 power-profiles-daemon
 pv
 python
-python-aiohttp
 python-defusedxml
-python-evdev
 python-packaging
 qpwgraph
 qt5-wayland
@@ -205,6 +202,7 @@ swaync
 swayosd
 switcheroo-control
 sysfsutils
+tailscale
 telegram-desktop
 texinfo
 ttf-bitstream-vera
