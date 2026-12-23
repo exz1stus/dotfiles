@@ -10,3 +10,4 @@ require("conf.look")       -- gaps, borders, blur, animations
 require("conf.input")
 require("conf.actions")   -- every keybind: actions/*.lua + keymap.json (view/edit: SUPER + /)
 require("conf.rules")      -- window + layer rules
+require("conf.games")      -- Steam games open on their own workspace
