@@ -10,6 +10,9 @@ qt5-wayland
 qt6-wayland
 # --- shell pieces ---
 waybar
+gtk-layer-shell
+python-gobject
+power-profiles-daemon
 rofi
 swaync
 swayosd

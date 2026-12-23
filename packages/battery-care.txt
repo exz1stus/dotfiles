@@ -1,0 +1,3 @@
+# Acer 80% charge limit (scripts/battery-care.sh; the driver itself, acer-wmi-battery-dkms, is from the AUR)
+dkms
+paru

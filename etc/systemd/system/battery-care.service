@@ -1,0 +1,13 @@
+[Unit]
+Description=Acer 80%% charge limit: load the driver and let wheel users switch it
+After=systemd-modules-load.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/modprobe acer-wmi-battery
+ExecStart=/usr/bin/chgrp wheel /sys/bus/wmi/drivers/acer-wmi-battery/health_mode
+ExecStart=/usr/bin/chmod g+w /sys/bus/wmi/drivers/acer-wmi-battery/health_mode
+
+[Install]
+WantedBy=multi-user.target

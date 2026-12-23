@@ -18,7 +18,7 @@
   "modules-right":  ["group/status"],
   // Wi-Fi + Bluetooth live in the tray (nm-applet, blueman): click them for full menus.
   "group/status": { "orientation": "inherit",
-                    "modules": ["tray", "hyprland/language", "pulseaudio", "battery", "custom/notification"] },
+                    "modules": ["tray", "hyprland/language", "pulseaudio", "custom/hardware", "battery", "custom/notification"] },
 
   // Media island: any MPRIS player (Spotify app/web, YouTube, YT Music, SoundCloud, mpv...).
   // Site favicon / app icon + track; hidden while nothing plays. Click expands the island
@@ -84,7 +84,13 @@
     "format-charging": "<span size='x-large' rise='-2pt'>󰂄</span>  {capacity}%",
     "format-plugged": "<span size='x-large' rise='-2pt'>󰚥</span>  {capacity}%",
     "format-icons": ["󰂎", "󰁺", "󰁻", "󰁼", "󰁽", "󰁾", "󰁿", "󰂀", "󰂁", "󰂂", "󰁹"],
-    "tooltip-format": "{timeTo}"
+    "tooltip-format": "{timeTo}",
+    "on-click": "~/.local/bin/waybar-panel battery"   // power profiles, 80% charge limit
+  },
+  // click: live CPU / GPU load and temperatures
+  "custom/hardware": {
+    "format": "<span size='x-large' rise='-2pt'>󰍛</span>", "tooltip": false,
+    "on-click": "~/.local/bin/waybar-panel hardware"
   },
   "custom/notification": {
     "format": "<span size='x-large' rise='-2pt'>{icon}</span>",

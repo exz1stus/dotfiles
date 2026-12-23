@@ -15,6 +15,7 @@ New app config:  `mv ~/.config/foo ~/.dotfiles/home/.config/ && cd ~/.dotfiles &
 | Compositor       | hyprland (Lua config) + uwsm      | `hypr/hyprland.lua`, `hypr/conf/*.lua`, `uwsm/env` |
 | Screens / workspaces | — (laptop `eDP-1` left, external right; scale per screen). With an external screen: workspaces 1-5 on it, 6-10 on the laptop; one screen alone gets all of 1-10 starting at 1. Switches live when you plug or unplug; waybar shows 1-5 (and 6-8 on the docked laptop) from these rules | `hypr/conf/monitors.lua` |
 | Bar              | waybar (presets `minimal` top / `minimal-bottom`, `waybar-launch NAME`, SUPER+ALT+B flips; media island adapts to bar edge/size) | `waybar/modules.jsonc`, `waybar/presets/*/`, `~/.local/bin/waybar-media-popup` |
+| Bar menus        | click the battery: power profile and an 80% charge limit; click the chip icon: live CPU / GPU load and temperature. The charge limit needs the Acer driver acer-wmi-battery-dkms (AUR) (`scripts/battery-care.sh`, list in `packages/battery-care.txt`; skipped on other laptops) | `~/.local/bin/waybar-panel`, `etc/systemd/system/battery-care.service` |
 | Launcher / menus | rofi                              | `rofi/config.rasi`             |
 | Notifications    | swaync (+ control center)         | `swaync/`                      |
 | Volume/brightness popups | swayosd                   | —                              |

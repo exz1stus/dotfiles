@@ -1,0 +1,358 @@
+#!/usr/bin/env python3
+"""Click menus for waybar, styled like the bar's black islands.
+
+waybar-panel battery    charge, power profile buttons, "stop charging at 80%" switch
+waybar-panel hardware   live CPU / GPU load and temperature
+
+Opens at the pointer, next to the bar (top or bottom). Close: click outside, Escape, or run
+the same command again. Runs only while open. The 80% switch needs scripts/battery-care.sh.
+"""
+import glob, json, os, signal, subprocess, sys, threading
+
+import gi
+gi.require_version("Gtk", "3.0")
+gi.require_version("Gdk", "3.0")
+gi.require_version("GtkLayerShell", "0.1")
+from gi.repository import Gdk, GLib, Gtk, GtkLayerShell
+
+WIDTH = 340
+PAD = 18           # px inside the card
+GAP = 8            # px between bar and card, and from the screen's sides
+REFRESH_MS = 1500
+HOT, WARM = 90, 75  # °C: red / orange
+CARE = "/sys/bus/wmi/drivers/acer-wmi-battery/health_mode"   # 1 = firmware stops at 80%
+BAT = next(iter(sorted(glob.glob("/sys/class/power_supply/BAT*"))), "")
+PIDFILE = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "waybar-panel.pid")
+PROFILES = (("power-saver", "󰾆", "Saver"), ("balanced", "󰾅", "Balanced"), ("performance", "󰓅", "Performance"))
+
+CSS = b"""
+window { background: transparent; }
+#card { background: #000000; border: 1px solid #2a2a2a; border-radius: 22px; }
+#card label { color: #d0d0d0; font: 600 13px "Inter", "JetBrainsMono Nerd Font Propo"; }
+#card label.title { color: #ffffff; font-size: 15px; font-weight: 700; }
+#card label.dim { color: #8a8a8a; font-size: 12px; }
+#card label.warm { color: #ffb86c; }
+#card label.hot { color: #ff5f5f; }
+#card button { background: #161616; border: none; box-shadow: none; text-shadow: none;
+               border-radius: 14px; padding: 8px 4px; }
+#card button label.icon { font-size: 20px; }
+#card button:hover { background: #262626; }
+#card button.active { background: #ffffff; }
+#card button.active label { color: #000000; }
+#card switch { background: #262626; border: none; border-radius: 99px; }
+#card switch:checked { background: #ffffff; }
+#card switch slider { background: #8a8a8a; border: none; border-radius: 99px; min-width: 20px; min-height: 20px; }
+#card switch:checked slider { background: #000000; }
+#card progressbar trough, #card progressbar progress { min-height: 5px; border: none; border-radius: 3px; }
+#card progressbar trough { background: #262626; }
+#card progressbar progress { background: #ffffff; }
+"""
+
+
+# ---- system ---------------------------------------------------------------------------
+def read(path, default=None):
+    try:
+        with open(path) as f:
+            return f.read().strip()
+    except OSError:
+        return default
+
+
+def number(path):
+    try:
+        return int(read(path))
+    except (TypeError, ValueError):
+        return None
+
+
+def sh(*args):
+    try:
+        r = subprocess.run(args, capture_output=True, text=True, timeout=4)
+        return r.stdout.strip() if r.returncode == 0 else None
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+
+
+def notify(text):
+    subprocess.Popen(["notify-send", "-a", "Waybar", "Battery", text])
+
+
+def hyprctl(what):
+    return json.loads(sh("hyprctl", what, "-j") or "null")
+
+
+# ---- widgets --------------------------------------------------------------------------
+def label(text="", *classes, xalign=0.0):
+    lb = Gtk.Label(label=text, xalign=xalign)
+    for c in classes:
+        lb.get_style_context().add_class(c)
+    return lb
+
+
+def set_class(widget, name, on):
+    ctx = widget.get_style_context()
+    (ctx.add_class if on else ctx.remove_class)(name)
+
+
+def line(left, right):
+    row = Gtk.Box(spacing=8)
+    row.pack_start(left, True, True, 0)
+    row.pack_end(right, False, False, 0)
+    return row
+
+
+# ---- battery --------------------------------------------------------------------------
+class Battery(Gtk.Box):
+    def __init__(self):
+        super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=14)
+        self.charge, self.state, self.detail = label("", "title"), label(xalign=1.0), label("", "dim")
+        head = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        head.add(line(self.charge, self.state)); head.add(self.detail)
+        self.add(head)
+
+        self.buttons = {}
+        row = Gtk.Box(spacing=6, homogeneous=True)
+        for name, icon, text in PROFILES:
+            inner = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+            inner.add(label(icon, "icon", xalign=0.5)); inner.add(label(text, xalign=0.5))
+            b = Gtk.Button(); b.add(inner)
+            b.connect("clicked", self.on_profile, name)
+            self.buttons[name] = b
+            row.add(b)
+        self.add(row)
+
+        text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        self.care_hint = label("", "dim")
+        text.add(label("Protect battery on charger")); text.add(self.care_hint)
+        self.care = Gtk.Switch(valign=Gtk.Align.CENTER)
+        self.care_handler = self.care.connect("state-set", self.on_care)
+        self.add(line(text, self.care))
+
+    def sample(self):
+        return {"profile": sh("powerprofilesctl", "get")}
+
+    def show_sample(self, s):
+        for name, b in self.buttons.items():
+            set_class(b, "active", name == s["profile"])
+
+        self.charge.set_text(f"󰁹  {read(BAT + '/capacity', '?')}%")
+        self.state.set_text(read(BAT + "/status", "No battery"))
+        detail = []
+        amps, volts = number(BAT + "/current_now"), number(BAT + "/voltage_now")
+        if amps and volts:
+            detail.append(f"{abs(amps) * volts / 1e12:.1f} W")
+        full, design = number(BAT + "/charge_full"), number(BAT + "/charge_full_design")
+        if full and design:
+            detail.append(f"Health {100 * full / design:.0f}%")
+        self.detail.set_text("  ·  ".join(detail))
+
+        care = read(CARE)
+        usable = care in ("0", "1") and os.access(CARE, os.W_OK)
+        self.care.set_sensitive(usable)
+        self.care_hint.set_text("Stops charging at 80%" if usable
+                                else "Not supported by this laptop" if care == "-1"
+                                else "Run scripts/battery-care.sh first")
+        with self.care.handler_block(self.care_handler):
+            self.care.set_active(care == "1")
+            self.care.set_state(care == "1")
+
+    def on_profile(self, _b, name):
+        if sh("powerprofilesctl", "set", name) is None:
+            notify(f"Could not switch to {name}")
+        self.show_sample(self.sample())
+
+    def on_care(self, _switch, on):
+        try:
+            with open(CARE, "w") as f:
+                f.write("1" if on else "0")
+        except OSError as e:
+            notify(f"Could not change the charge limit: {e.strerror}")
+        if read(CARE) != ("1" if on else "0"):
+            notify("The laptop did not accept the charge limit change")
+        self.show_sample(self.sample())
+        return True      # show_sample already set the switch to the real state
+
+
+# ---- hardware -------------------------------------------------------------------------
+class Meter(Gtk.Box):
+    def __init__(self, name):
+        super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        self.temp, self.load = label(xalign=1.0), label(xalign=1.0)
+        self.load.set_width_chars(5)
+        values = Gtk.Box(spacing=8); values.add(self.temp); values.add(self.load)
+        self.bar, self.detail = Gtk.ProgressBar(), label("", "dim")
+        self.add(line(label(name, "title"), values)); self.add(self.bar); self.add(self.detail)
+
+    def update(self, load, temp, detail):
+        self.load.set_text("–" if load is None else f"{load:.0f}%")
+        self.bar.set_fraction(min(1.0, max(0.0, (load or 0) / 100)))
+        self.temp.set_text("" if temp is None else f"{temp:.0f}°C")
+        set_class(self.temp, "hot", temp is not None and temp >= HOT)
+        set_class(self.temp, "warm", temp is not None and WARM <= temp < HOT)
+        self.detail.set_text(detail)
+
+
+class Hardware(Gtk.Box):
+    def __init__(self):
+        super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=16)
+        self.cpu_temp = next(iter(glob.glob("/sys/devices/platform/coretemp.0/hwmon/hwmon*/temp1_input")), "")
+        cards = [d for d in glob.glob("/sys/class/drm/card[0-9]") if os.path.exists(d + "/device/vendor")]
+        vendor = {read(d + "/device/vendor"): d for d in cards}
+        self.nvidia, self.intel = vendor.get("0x10de"), vendor.get("0x8086")
+        self.rc6 = self.intel and self.intel + "/gt/gt0/rc6_residency_ms"
+        self.last_cpu, self.last_rc6 = self.cpu_times(), self.rc6_times()
+        self.cpu = Meter("󰍛  CPU"); self.add(self.cpu)
+        self.gpu = Meter("󰢮  GPU · NVIDIA"); self.igpu = Meter("󰢮  GPU · Intel")
+        if self.nvidia:
+            self.add(self.gpu)
+        if self.rc6 and self.last_rc6:
+            self.add(self.igpu)
+
+    @staticmethod
+    def cpu_times():
+        t = list(map(int, read("/proc/stat").split("\n")[0].split()[1:9]))
+        return t[3] + t[4], sum(t)          # idle + iowait, total
+
+    def rc6_times(self):
+        idle = number(self.rc6) if self.rc6 else None
+        return None if idle is None else (idle, GLib.get_monotonic_time() / 1000)
+
+    @staticmethod
+    def busy(old, new):
+        """% busy from two (idle, total) readings."""
+        total = new[1] - old[1]
+        return 100 * (1 - (new[0] - old[0]) / total) if total > 0 else None
+
+    def sample(self):
+        cpu, rc6 = self.cpu_times(), self.rc6_times()
+        s = {"cpu": self.busy(self.last_cpu, cpu), "gpu": (None, None, "Unavailable")}
+        s["igpu"] = self.busy(self.last_rc6, rc6) if rc6 and self.last_rc6 else None
+        self.last_cpu, self.last_rc6 = cpu, rc6
+        t = number(self.cpu_temp)
+        s["cpu_temp"] = None if t is None else t / 1000
+        mhz = [f for f in map(number, glob.glob("/sys/devices/system/cpu/cpu*/cpufreq/scaling_cur_freq")) if f]
+        s["cpu_detail"] = f"Fastest core {max(mhz) / 1e6:.1f} GHz" if mhz else ""
+        # asking nvidia-smi would wake a sleeping GPU
+        if self.nvidia and read(self.nvidia + "/device/power/runtime_status") == "suspended":
+            s["gpu"] = (0, None, "Asleep")
+        elif self.nvidia:
+            out = sh("nvidia-smi", "--format=csv,noheader,nounits",
+                     "--query-gpu=utilization.gpu,temperature.gpu,power.draw,memory.used,memory.total")
+            v = []
+            for x in (out or "").split("\n")[0].split(","):
+                try:
+                    v.append(float(x))
+                except ValueError:
+                    v.append(None)           # "[N/A]"
+            if len(v) == 5:
+                detail = [f"{v[2]:.0f} W"] if v[2] is not None else []
+                if v[3] is not None and v[4]:
+                    detail.append(f"{v[3] / 1024:.1f} / {v[4] / 1024:.1f} GB memory")
+                s["gpu"] = (v[0], v[1], "  ·  ".join(detail))
+        return s
+
+    def show_sample(self, s):
+        self.cpu.update(s["cpu"], s["cpu_temp"], s["cpu_detail"])
+        self.gpu.update(*s["gpu"])
+        self.igpu.update(s["igpu"], None, "Built in; shares the CPU's temperature")
+
+
+# ---- window ---------------------------------------------------------------------------
+class Panel(Gtk.Window):
+    def __init__(self, content):
+        super().__init__()
+        self.content, self.sampling = content, False
+        self.set_app_paintable(True)
+        self.set_visual(self.get_screen().get_rgba_visual() or self.get_visual())
+        L = GtkLayerShell
+        L.init_for_window(self)
+        L.set_namespace(self, "waybar-panel")
+        L.set_layer(self, L.Layer.OVERLAY)
+        L.set_keyboard_mode(self, L.KeyboardMode.ON_DEMAND)
+        L.set_exclusive_zone(self, -1)
+        for edge in (L.Edge.TOP, L.Edge.BOTTOM, L.Edge.LEFT, L.Edge.RIGHT):
+            L.set_anchor(self, edge, True)      # whole monitor: catches outside clicks
+
+        card = Gtk.EventBox(name="card"); card.add(content)
+        card.set_size_request(WIDTH, -1)
+        content.set_border_width(PAD)           # an EventBox ignores CSS padding
+        card.connect("button-press-event", lambda *_: True)
+        self.place(card)
+        self.add(card)
+        self.connect("button-press-event", lambda *_: Gtk.main_quit())
+        self.connect("key-press-event", lambda _w, e: e.keyval == Gdk.KEY_Escape and Gtk.main_quit())
+        content.show_sample(content.sample())
+        self.show_all()
+        GLib.timeout_add(REFRESH_MS, self.refresh)
+
+    def place(self, card):
+        """Next to the bar on the pointer's monitor, centred on the pointer."""
+        cur = hyprctl("cursorpos") or {"x": 0, "y": 0}
+        bottom, offset, x, mon_w = False, 46, 0, 1920
+        for m in hyprctl("monitors") or []:
+            w, h = m["width"] / m["scale"], m["height"] / m["scale"]
+            if m.get("transform", 0) % 2:
+                w, h = h, w
+            if not (m["x"] <= cur["x"] < m["x"] + w and m["y"] <= cur["y"] < m["y"] + h):
+                continue
+            x, mon_w = cur["x"] - m["x"], w
+            mon = Gdk.Display.get_default().get_monitor_at_point(cur["x"], cur["y"])
+            GtkLayerShell.set_monitor(self, mon)
+            levels = ((hyprctl("layers") or {}).get(m["name"]) or {}).get("levels", {})
+            for s in (s for level in levels.values() for s in level):
+                if s["namespace"] == "waybar":
+                    y = s["y"] - m["y"]
+                    bottom = y + s["h"] / 2 > h / 2
+                    offset = h - y if bottom else y + s["h"]
+        card.set_halign(Gtk.Align.START)
+        card.set_margin_start(int(max(GAP, min(x - WIDTH / 2, mon_w - WIDTH - GAP - 2))))
+        card.set_valign(Gtk.Align.END if bottom else Gtk.Align.START)
+        (card.set_margin_bottom if bottom else card.set_margin_top)(int(offset + GAP))
+
+    def refresh(self):
+        """Read sensors off the UI thread; skip a beat if the last read is still running."""
+        if not self.sampling:
+            self.sampling = True
+            threading.Thread(target=self.work, daemon=True).start()
+        return True
+
+    def work(self):
+        try:
+            s = self.content.sample()
+        except Exception as e:
+            print("waybar-panel:", repr(e), file=sys.stderr)
+            s = None
+        GLib.idle_add(self.done, s)
+
+    def done(self, s):
+        self.sampling = False
+        if s:
+            self.content.show_sample(s)
+        return False
+
+
+def main():
+    kinds = {"battery": Battery, "hardware": Hardware}
+    kind = sys.argv[1] if len(sys.argv) == 2 else ""
+    if kind not in kinds:
+        sys.exit(__doc__)
+    old = read(PIDFILE, "").split()            # "PID KIND" of the open panel
+    if len(old) == 2 and "waybar-panel" in read(f"/proc/{old[0]}/cmdline", ""):
+        os.kill(int(old[0]), signal.SIGTERM)
+        if old[1] == kind:
+            return
+    with open(PIDFILE, "w") as f:
+        f.write(f"{os.getpid()} {kind}")
+    css = Gtk.CssProvider(); css.load_from_data(CSS)
+    Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), css,
+                                             Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+    signal.signal(signal.SIGTERM, lambda *_: Gtk.main_quit())
+    panel = Panel(kinds[kind]())               # keep a reference while the loop runs
+    Gtk.main()
+    panel.destroy()
+    if read(PIDFILE, "").split()[:1] == [str(os.getpid())]:
+        os.remove(PIDFILE)
+
+
+if __name__ == "__main__":
+    main()
