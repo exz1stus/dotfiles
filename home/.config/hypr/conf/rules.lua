@@ -23,6 +23,14 @@ hl.window_rule({
     no_shadow = true, no_blur = true, rounding = 0,
 })
 
+-- Same for the file picker opened from an X11 app (Chrome): it runs on XWayland then, and
+-- GTK's shadow margin showed up as a second background and border around the dialog.
+hl.window_rule({
+    name  = "xwayland-file-picker-clean",
+    match = { class = "^[Xx]dg-desktop-portal-gtk$", xwayland = true },
+    no_shadow = true, no_blur = true, rounding = 0, border_size = 0, opacity = "1.0 override 1.0 override",
+})
+
 -- Small utility windows float, centered
 local floaters = "^(org.pulseaudio.pavucontrol|pavucontrol|blueman-manager|.blueman-manager-wrapped|nm-connection-editor"
               .. "|org.gnome.Calculator|gnome-calculator|qt6ct|nwg-look|xdg-desktop-portal-gtk|hyprland-share-picker"
