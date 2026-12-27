@@ -32,6 +32,7 @@ New app config:  `mv ~/.config/foo ~/.dotfiles/home/.config/ && cd ~/.dotfiles &
 | Games workspace | each Steam game (native or Proton, found by `SteamAppId`) opens on the first empty workspace of the current screen; its other windows join it | `hypr/conf/games.lua` |
 | Rust             | rustup + stable toolchain, clippy, rustfmt (`scripts/rust.sh`, list in `packages/rust.txt`) | — |
 | Docker           | docker + docker-compose, started on demand by `docker.socket`; you are in the `docker` group, so no sudo (`scripts/docker.sh`, list in `packages/docker.txt`); NVIDIA GPU in containers (`gpus: all`) through nvidia-container-toolkit, skipped without the driver (`scripts/nvidia-docker.sh`, list in `packages/nvidia-docker.txt`) | — |
+| Grok Build       | `grok`, xAI's coding agent CLI, from the official installer into `~/.grok`; run `grok` once to sign in (`scripts/grok.sh`) | PATH line in `fish/config.fish` |
 | Clipboard        | cliphist                          | —                              |
 | Reopen closed window | SUPER+SHIFT+T relaunches the last closed window (same command, terminal in its last folder; stack of 20 in `$XDG_RUNTIME_DIR`) | `hypr/actions/reopen.lua` |
 | Screenshots      | hyprshot                          | → `~/Pictures/Screenshots`     |
